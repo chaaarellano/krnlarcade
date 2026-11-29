@@ -52,6 +52,12 @@ import kotlin.math.min
 
 private val SECTIONS = listOf("Imagen", "Almacenamiento", "Acerca de")
 
+/**
+ * Enlace de "regálame un café" (Ko-fi, Buy Me a Coffee, GitHub Sponsors…).
+ * EDITA aquí cuando exista la cuenta; vacío = se muestra "pronto".
+ */
+internal const val DONATE_URL = ""
+
 /** Opciones por sistema: null = usa el perfil general. */
 private val OVERRIDES: List<Profile?> = listOf(null) + Profile.entries
 
@@ -73,6 +79,9 @@ internal fun onSettingsBtn(b: Btn, m: SettingsModel, ctx: Context, goBack: () ->
         Btn.R1 -> { m.section = (m.section + 1) % SECTIONS.size; return null }
         Btn.B -> { goBack(); return null }
         else -> {}
+    }
+    if (m.section == 2 && b == Btn.A && DONATE_URL.isNotEmpty()) {
+        return Launcher.openApp(ctx, android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(DONATE_URL)))
     }
     if (m.section != 0) return null
     if (m.zone == 0) when (b) {
@@ -279,6 +288,7 @@ private fun AboutSection() {
             "Tu colección" to "Solo tus propias copias. krnl/arcade nunca incluye ni enlaza ROMs comerciales.",
             "Imagen" to "Perfiles para RetroArch con shaders krnl. Los demás emuladores se ajustan dentro de cada uno.",
             "Fuentes" to "Geist, Geist Mono e Instrument Serif, con licencia SIL Open Font License 1.1.",
+            "Apoya el proyecto" to if (DONATE_URL.isEmpty()) "Pronto: un enlace para regalarnos un café." else "Regálanos un café: presiona A · $DONATE_URL",
         ).forEach { (k, v) ->
             Row(Modifier.fillMaxWidth().edges(bottom = true).padding(vertical = 12.dp)) {
                 Text(k.uppercase(), style = monoStyle(10), modifier = Modifier.width(190.dp))

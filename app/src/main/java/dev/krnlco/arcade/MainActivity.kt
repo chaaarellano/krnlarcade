@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
 
         // Al terminar una descarga de la Tienda, el juego aparece solo en la Biblioteca.
         Downloads.onFinished = { if (hasPermission) rescan() }
+        Transfer.onReceived = { if (hasPermission) rescan() }
 
         val actions = ArcadeActions(
             launchGame = { game ->

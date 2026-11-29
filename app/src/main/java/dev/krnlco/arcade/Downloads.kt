@@ -51,18 +51,12 @@ object Downloads {
         }
     }
 
-    private fun targetDir(ctx: Context, sys: GameSystem): File {
-        val root = Scanner.ensureFolders(ctx) ?: throw IOException("No se pudo crear la carpeta ROMs")
-        return root.listFiles()?.firstOrNull { d -> d.isDirectory && sys.folders.any { it.equals(d.name, ignoreCase = true) } }
-            ?: File(root, sys.folders.first()).also { it.mkdirs() }
-    }
-
     private fun run(ctx: Context, item: DownloadItem) {
         val e = item.entry
         item.status = DownloadItem.Status.DESCARGANDO
         var tmp: File? = null
         try {
-            val dir = targetDir(ctx, e.system)
+            val dir = Scanner.systemDir(ctx, e.system)
             val out = File(dir, e.file)
             val part = File(dir, ".${e.file}.krnl-tmp")
             tmp = part

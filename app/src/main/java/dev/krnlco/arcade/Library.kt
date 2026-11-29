@@ -55,6 +55,13 @@ object Scanner {
         return root
     }
 
+    /** Carpeta de un sistema dentro de ROMs/ (la crea si hace falta). */
+    fun systemDir(ctx: Context, sys: GameSystem): File {
+        val root = ensureFolders(ctx) ?: throw java.io.IOException("No se pudo crear la carpeta ROMs")
+        return root.listFiles()?.firstOrNull { d -> d.isDirectory && sys.folders.any { it.equals(d.name, ignoreCase = true) } }
+            ?: File(root, sys.folders.first()).also { it.mkdirs() }
+    }
+
     fun scan(ctx: Context): List<Game> {
         runCatching { ensureFolders(ctx) }
         val games = mutableListOf<Game>()

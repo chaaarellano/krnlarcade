@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>krnl/arcade · pasar juegos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{--l:rgba(255,255,255,.14);--g:rgba(255,255,255,.55);--ease:cubic-bezier(.7,0,.2,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#000;color:#fff}
+body{font-family:Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh;display:flex;flex-direction:column}
+.mono{font-family:"Geist Mono",ui-monospace,monospace;font-size:12px;letter-spacing:.72px;text-transform:uppercase}
+.serif{font-family:"Instrument Serif",serif;font-style:italic;font-weight:400}
+.dim{color:var(--g)}
+header{display:flex;justify-content:space-between;align-items:center;padding:22px clamp(16px,4vw,48px);border-bottom:1px solid var(--l)}
+.logo{font-weight:600;font-size:18px;letter-spacing:-.5px}.logo i{font-style:normal;color:var(--g)}
+main{flex:1;padding:clamp(28px,5vw,64px) clamp(16px,4vw,48px);max-width:1100px;width:100%;margin:0 auto}
+h1{font-weight:500;font-size:clamp(40px,7vw,84px);letter-spacing:-.05em;line-height:.95}
+.lead{margin-top:18px;color:var(--g);font-size:17px;line-height:1.5;max-width:620px}
+.pin{margin-top:36px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.pin input{background:none;border:1px solid var(--l);color:#fff;font:500 28px "Geist Mono",monospace;letter-spacing:.3em;width:7.5em;padding:10px 14px;outline:0}
+.pin input:focus{border-color:#fff}
+.drop{margin-top:28px;border:1px dashed rgba(255,255,255,.35);min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:32px;cursor:pointer;
+  background-image:radial-gradient(rgba(255,255,255,.16) 1px,transparent 1.3px);background-size:13px 13px;transition:background-color .4s var(--ease),color .4s}
+.drop.over{background-color:#fff;color:#000}
+.drop strong{font-size:clamp(22px,3vw,32px);font-weight:500;letter-spacing:-.03em}
+.list{margin-top:28px;border-top:1px solid var(--l)}
+.item{display:grid;grid-template-columns:1fr 200px 110px;gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--l)}
+.item .name{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item select{background:#000;color:#fff;border:1px solid var(--l);padding:6px 8px;font:12px "Geist Mono",monospace;text-transform:uppercase}
+.bar{grid-column:1/-1;height:2px;background:var(--l)}.bar i{display:block;height:2px;width:0;background:#fff;transition:width .2s}
+.status{text-align:right}
+.ok{color:#fff}.err{color:#ff8a8a}
+button{background:#fff;color:#000;border:0;padding:14px 22px;font:500 12px "Geist Mono",monospace;letter-spacing:.72px;text-transform:uppercase;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+.row{margin-top:20px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+footer{padding:22px clamp(16px,4vw,48px);border-top:1px solid var(--l);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+@media (max-width:640px){.item{grid-template-columns:1fr}.status{text-align:left}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">krnl<i>/</i>arcade</div>
+  <span class="mono dim">[ tu colección ]</span>
+</header>
+<main>
+  <h1>Pasa tus juegos, <span class="serif">sin cables.</span></h1>
+  <p class="lead">Escribe el PIN que aparece en la consola y arrastra tus archivos. Cada juego se guarda solo en la carpeta de su consola. Solo tus propias copias u homebrew.</p>
+
+  <div class="pin">
+    <span class="mono dim">PIN</span>
+    <input id="pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0000">
+  </div>
+
+  <label class="drop" id="drop">
+    <strong>Arrastra tus juegos aquí</strong>
+    <span class="mono dim">o haz clic para elegirlos</span>
+    <input id="files" type="file" multiple hidden>
+  </label>
+
+  <div class="list" id="list"></div>
+  <div class="row">
+    <span class="mono dim" id="summary"></span>
+    <button id="send" disabled>Enviar a la consola</button>
+  </div>
+</main>
+<footer class="mono dim"><span>krnl/arcade</span><span>krnlco.dev</span></footer>
+
+<script>
+const $ = s => document.querySelector(s);
+let SYS = [], GUESS = {}, queue = [], sending = false;
+
+try { $('#pin').value = localStorage.krnlPin || ''; } catch (_) {}
+$('#pin').addEventListener('input', e => {
+  e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
+  try { localStorage.krnlPin = e.target.value; } catch (_) {}
+  refresh();
+});
+
+fetch('/api/systems').then(r => r.json()).then(d => { SYS = d.systems; GUESS = d.guess; });
+
+const extOf = n => (n.split('.').pop() || '').toLowerCase();
+const CART = ['zip', '7z'];
+function options(ext) {
+  return CART.includes(ext) ? SYS.filter(s => s.exts.some(e => CART.includes(e))) : SYS.filter(s => s.exts.includes(ext));
+}
+function fmt(b) { return b < 1048576 ? Math.ceil(b / 1024) + ' KB' : (b / 1048576).toFixed(1) + ' MB'; }
+
+function add(files) {
+  for (const f of files) {
+    if (f.name.startsWith('.')) continue;
+    const ext = extOf(f.name), opts = options(ext);
+    const row = document.createElement('div'); row.className = 'item';
+    const name = document.createElement('div'); name.className = 'name'; name.textContent = f.name + ' · ' + fmt(f.size);
+    const sel = document.createElement('select');
+    const status = document.createElement('div'); status.className = 'status mono dim';
+    const bar = document.createElement('div'); bar.className = 'bar'; const fill = document.createElement('i'); bar.append(fill);
+    if (!opts.length) {
+      sel.disabled = true; sel.append(new Option('No es un juego', ''));
+      status.textContent = 'se omite';
+    } else {
+      if (!GUESS[ext]) sel.append(new Option('Elige consola…', ''));
+      for (const s of opts) sel.append(new Option(s.short + ' · ' + s.name, s.id, false, GUESS[ext] === s.id));
+      status.textContent = 'listo';
+    }
+    sel.addEventListener('change', refresh);
+    row.append(name, sel, status, bar);
+    $('#list').append(row);
+    queue.push({ file: f, sel, status, fill, done: !opts.length });
+  }
+  refresh();
+}
+
+function refresh() {
+  const pending = queue.filter(q => !q.done);
+  const ready = pending.length && pending.every(q => q.sel.value) && $('#pin').value.length === 4;
+  $('#send').disabled = sending || !ready;
+  $('#summary').textContent = pending.length
+    ? pending.length + ' por enviar' + ($('#pin').value.length === 4 ? '' : ' · falta el PIN')
+    : (queue.length ? 'todo enviado' : '');
+}
+
+function upload(q) {
+  return new Promise(resolve => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', '/upload?name=' + encodeURIComponent(q.file.name) + '&system=' + encodeURIComponent(q.sel.value));
+    x.setRequestHeader('X-Krnl-Pin', $('#pin').value);
+    x.upload.onprogress = e => { if (e.lengthComputable) { q.fill.style.width = (100 * e.loaded / e.total) + '%'; q.status.textContent = Math.floor(100 * e.loaded / e.total) + '%'; } };
+    x.onload = () => {
+      let r = {}; try { r = JSON.parse(x.responseText); } catch (_) {}
+      if (x.status === 200 && r.ok) { q.done = true; q.status.textContent = 'en la consola ✓'; q.status.className = 'status mono ok'; q.sel.disabled = true; q.fill.style.width = '100%'; }
+      else { q.status.textContent = r.error || ('error ' + x.status); q.status.className = 'status mono err'; }
+      resolve(x.status === 403);
+    };
+    x.onerror = () => { q.status.textContent = 'sin conexión'; q.status.className = 'status mono err'; resolve(false); };
+    x.send(q.file);
+  });
+}
+
+$('#send').addEventListener('click', async () => {
+  sending = true; refresh();
+  for (const q of queue.filter(q => !q.done)) {
+    const badPin = await upload(q);
+    if (badPin) break;
+  }
+  sending = false; refresh();
+});
+
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => add(e.dataTransfer.files));
+$('#files').addEventListener('change', e => { add(e.target.files); e.target.value = ''; });
+</script>
+</body>
+</html>

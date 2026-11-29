@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import dev.krnlco.arcade.BuildConfig
 import dev.krnlco.arcade.Downloads
+import dev.krnlco.arcade.Transfer
 import dev.krnlco.arcade.Game
 import dev.krnlco.arcade.Launcher
 import dev.krnlco.arcade.SYSTEMS
@@ -251,8 +252,9 @@ private fun Screen(data: ArcadeData, actions: ArcadeActions) {
             T_LIB -> if (data.hasPermission) listOf("A" to "Jugar", "X" to "Favorito", "L1 R1" to "Lista", "L2 R2" to "Sección", "SELECT" to "Buscar")
                      else listOf("A" to "Dar permiso", "L2 R2" to "Sección")
             T_STORE -> listOf("A" to "Instalar", "L1 R1" to "Consola", "Y" to "Recargar", "B" to "Volver")
-            T_DL -> listOf("Y" to "Reintentar", "L2 R2" to "Sección", "B" to "Volver")
+            T_DL -> listOf("X" to if (Transfer.active) "Dejar de recibir" else "Recibir por Wi-Fi", "Y" to "Reintentar", "B" to "Volver")
             T_SETTINGS -> when {
+                settings.section == 2 && DONATE_URL.isNotEmpty() -> listOf("A" to "Apoyar", "L1 R1" to "Apartado", "B" to "Volver")
                 settings.section != 0 -> listOf("L1 R1" to "Apartado", "B" to "Volver")
                 settings.zone == 0 -> listOf("A" to "Activar", "Y" to "Apagar", "L1 R1" to "Apartado", "B" to "Volver")
                 else -> listOf("A" to "Cambiar", "L1 R1" to "Apartado", "B" to "Volver")

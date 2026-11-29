@@ -59,4 +59,6 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    // Servidor web mínimo para recibir juegos por Wi-Fi desde cualquier computadora.
+    implementation("org.nanohttpd:nanohttpd:2.3.1")
 }

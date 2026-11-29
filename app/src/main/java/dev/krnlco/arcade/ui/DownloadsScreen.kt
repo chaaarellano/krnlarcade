@@ -26,6 +26,10 @@ import androidx.compose.ui.unit.dp
 import dev.krnlco.arcade.DownloadItem
 import dev.krnlco.arcade.Downloads
 import dev.krnlco.arcade.Scanner
+import dev.krnlco.arcade.Transfer
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -39,6 +43,7 @@ internal fun storageLabel(ctx: Context): String = runCatching {
 
 internal fun onDownloadsBtn(b: Btn, ctx: Context, goBack: () -> Unit): String? {
     when (b) {
+        Btn.X -> return if (Transfer.active) { Transfer.stop(); "Dejó de recibir juegos" } else Transfer.start(ctx)
         Btn.Y -> {
             val failed = Downloads.items.filter { it.status == DownloadItem.Status.ERROR }
             if (failed.isEmpty()) return "No hay descargas con error"
@@ -76,15 +81,56 @@ internal fun DownloadsScreen(revision: Int) {
                 }
             }
             Column(Modifier.weight(1f)) {
-                ColumnHeader("02 — Tu colección", "fuente: tu mac")
+                ColumnHeader("02 — Tu colección", "fuente: tu computadora")
                 Spacer(Modifier.height(16.dp))
-                Text(accentTitle("Próximamente:", "desde tu Mac."), style = titleStyle(30))
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "Tus propias copias, sincronizadas por Wi-Fi desde una carpeta de tu Mac, junto con tus partidas guardadas.",
-                    style = bodyStyle(14, K.dim),
-                )
+                CollectionPanel()
             }
+        }
+    }
+}
+
+/** Recibir juegos por Wi-Fi desde cualquier computadora de la misma red. */
+@Composable
+private fun CollectionPanel() {
+    // Mientras recibe, la pantalla no se apaga (si se apaga, el Wi-Fi puede dormirse).
+    val view = LocalView.current
+    DisposableEffect(Transfer.active) {
+        view.keepScreenOn = Transfer.active
+        onDispose { view.keepScreenOn = false }
+    }
+    if (!Transfer.active) {
+        Text(accentTitle("Desde tu", "computadora."), style = titleStyle(30))
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Pasa tus propios juegos por Wi-Fi, sin sacar la memoria. Funciona con Mac, Windows o Linux, sin instalar nada: solo el navegador.",
+            style = bodyStyle(14, K.dim),
+        )
+        Spacer(Modifier.height(18.dp))
+        ActionButton("X", "Recibir por Wi-Fi", filled = true)
+        return
+    }
+    Text("[ recibiendo ] abre en el navegador de tu computadora:", style = monoStyle(10, K.fg))
+    Spacer(Modifier.height(8.dp))
+    Text(Transfer.address ?: "", style = titleStyle(34))
+    Spacer(Modifier.height(12.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("PIN", style = monoStyle(10))
+        Spacer(Modifier.width(12.dp))
+        Text(Transfer.pin, style = titleStyle(34).copy(fontFamily = GeistMono, letterSpacing = 6.sp))
+    }
+    Spacer(Modifier.height(12.dp))
+    Text("Misma red Wi-Fi. Arrastra tus juegos y cada uno cae en la carpeta de su consola.", style = bodyStyle(12, K.dim))
+    Spacer(Modifier.height(12.dp))
+    Transfer.current?.let { name ->
+        Text(name, style = bodyStyle(13), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(6.dp))
+        ProgressBar(Transfer.progress)
+        Spacer(Modifier.height(10.dp))
+    }
+    Transfer.received.take(4).forEach { r ->
+        Row(Modifier.fillMaxWidth().edges(bottom = true).padding(vertical = 6.dp)) {
+            Text(r.name, style = bodyStyle(12), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text("${r.system.short} ✓", style = monoStyle(9, K.fg))
         }
     }
 }
