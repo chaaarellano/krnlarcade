@@ -1,0 +1,289 @@
+package dev.krnlco.arcade.ui
+
+import android.content.Context
+import android.os.StatFs
+import android.os.storage.StorageManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import dev.krnlco.arcade.BuildConfig
+import dev.krnlco.arcade.Game
+import dev.krnlco.arcade.GameSystem
+import dev.krnlco.arcade.ImageProfiles
+import dev.krnlco.arcade.Launcher
+import dev.krnlco.arcade.Profile
+import dev.krnlco.arcade.RetroArchCore
+import dev.krnlco.arcade.SYSTEMS
+import dev.krnlco.arcade.Scanner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.max
+import kotlin.math.min
+
+private val SECTIONS = listOf("Imagen", "Almacenamiento", "Acerca de")
+
+/** Opciones por sistema: null = usa el perfil general. */
+private val OVERRIDES: List<Profile?> = listOf(null) + Profile.entries
+
+internal class SettingsModel {
+    var section by mutableIntStateOf(0)
+    /** 0 = tarjetas de perfil, 1 = tabla por sistema. */
+    var zone by mutableIntStateOf(0)
+    var card by mutableIntStateOf(0)
+    var row by mutableIntStateOf(0)
+    /** Sube cuando cambia un ajuste guardado, para redibujar. */
+    var rev by mutableIntStateOf(0)
+}
+
+private fun usesRetroArch(ctx: Context, sys: GameSystem) = Launcher.pick(ctx, sys) is RetroArchCore
+
+internal fun onSettingsBtn(b: Btn, m: SettingsModel, ctx: Context, goBack: () -> Unit): String? {
+    when (b) {
+        Btn.L1 -> { m.section = (m.section - 1 + SECTIONS.size) % SECTIONS.size; return null }
+        Btn.R1 -> { m.section = (m.section + 1) % SECTIONS.size; return null }
+        Btn.B -> { goBack(); return null }
+        else -> {}
+    }
+    if (m.section != 0) return null
+    if (m.zone == 0) when (b) {
+        Btn.LEFT -> m.card = max(0, m.card - 1)
+        Btn.RIGHT -> m.card = min(Profile.entries.lastIndex, m.card + 1)
+        Btn.DOWN -> { m.zone = 1; m.row = 0 }
+        Btn.A -> {
+            val p = Profile.entries[m.card]
+            ImageProfiles.setGlobal(ctx, p); ImageProfiles.setOn(ctx, true); m.rev++
+            return "Perfil ${p.label} activo para RetroArch"
+        }
+        Btn.Y -> {
+            ImageProfiles.setOn(ctx, false); m.rev++
+            return "Perfiles apagados: RetroArch usa su propia configuración"
+        }
+        else -> {}
+    } else when (b) {
+        Btn.UP -> if (m.row == 0) m.zone = 0 else m.row--
+        Btn.DOWN -> m.row = min(SYSTEMS.lastIndex, m.row + 1)
+        Btn.LEFT, Btn.RIGHT, Btn.A -> {
+            val sys = SYSTEMS[m.row]
+            if (!usesRetroArch(ctx, sys)) return "${sys.short}: se ajusta dentro de su emulador"
+            val cur = OVERRIDES.indexOf(ImageProfiles.override(ctx, sys))
+            val next = OVERRIDES[(cur + (if (b == Btn.LEFT) -1 else 1) + OVERRIDES.size) % OVERRIDES.size]
+            ImageProfiles.setOverride(ctx, sys, next); m.rev++
+            if (!ImageProfiles.isOn(ctx)) return "Activa un perfil arriba (A) para que se aplique"
+        }
+        else -> {}
+    }
+    return null
+}
+
+@Composable
+internal fun SettingsScreen(m: SettingsModel, games: List<Game>) {
+    Row(Modifier.fillMaxSize()) {
+        Column(Modifier.width(250.dp).fillMaxHeight().edges(right = true).padding(top = 24.dp)) {
+            SECTIONS.forEachIndexed { i, s ->
+                val on = i == m.section
+                Text(
+                    "%02d %s".format(i + 1, s).uppercase(), style = monoStyle(11, if (on) K.bg else K.dim),
+                    modifier = Modifier.fillMaxWidth().background(if (on) K.fg else Color.Transparent).padding(horizontal = 28.dp, vertical = 12.dp),
+                )
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxHeight().padding(start = 36.dp, end = 40.dp, top = 22.dp)) {
+            when (m.section) {
+                0 -> ImageSection(m)
+                1 -> StorageSection(games)
+                else -> AboutSection()
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImageSection(m: SettingsModel) {
+    val ctx = LocalContext.current
+    val rev = m.rev // se lee para redibujar al cambiar un ajuste
+    val on = ImageProfiles.isOn(ctx)
+    val global = ImageProfiles.global(ctx)
+
+    Column(Modifier.fillMaxSize()) {
+        Text(accentTitle("Cómo se ve,", "tú decides."), style = titleStyle(40))
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (on) "[ activo ] los juegos de RetroArch usan el perfil ${global.label}"
+            else "[ apagado ] RetroArch usa su propia configuración · A para activar",
+            style = monoStyle(10, if (on) K.fg else K.dim), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Profile.entries.forEachIndexed { i, p ->
+                ProfileCard(p, focused = m.zone == 0 && m.card == i, active = on && global == p, modifier = Modifier.weight(1f))
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth().edges(bottom = true).padding(bottom = 8.dp)) {
+            HeaderCell("Sistema", 0.9f); HeaderCell("Perfil", 1.4f); HeaderCell("Escala", 0.9f); HeaderCell("Filtro", 1.3f); HeaderCell("Emulador", 1.5f)
+        }
+        val state = rememberLazyListState()
+        LaunchedEffect(m.row, m.zone) {
+            if (m.zone != 1) return@LaunchedEffect
+            val vis = state.layoutInfo.visibleItemsInfo
+            if (vis.isEmpty() || m.row <= vis.first().index || m.row >= vis.last().index) state.animateScrollToItem(max(0, m.row - 2))
+        }
+        LazyColumn(state = state, modifier = Modifier.weight(1f)) {
+            itemsIndexed(SYSTEMS, key = { _, s -> s.id }) { i, s -> SystemRow(s, focused = m.zone == 1 && m.row == i, on = on, global = global, rev = rev) }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.HeaderCell(label: String, w: Float) =
+    Text(label.uppercase(), style = monoStyle(9), modifier = Modifier.weight(w))
+
+@Composable
+@Suppress("UNUSED_PARAMETER")
+private fun SystemRow(s: GameSystem, focused: Boolean, on: Boolean, global: Profile, rev: Int) {
+    val ctx = LocalContext.current
+    val emu = Launcher.pick(ctx, s)
+    val ra = emu is RetroArchCore
+    val ov = ImageProfiles.override(ctx, s)
+    val eff = ov ?: global
+    val fg = if (focused) K.bg else if (ra && on) K.fg else K.dim
+    Row(
+        Modifier.fillMaxWidth().height(40.dp).background(if (focused) K.fg else Color.Transparent).edges(bottom = true),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Cell(s.short, 0.9f, fg)
+        Cell(if (!ra) "—" else ov?.label ?: "${global.label} · general", 1.4f, fg)
+        Cell(if (!ra) "—" else eff.scale, 0.9f, fg)
+        Cell(if (!ra) "—" else eff.filter, 1.3f, fg)
+        Cell(emu?.label?.substringAfter("· ") ?: "No instalado", 1.5f, fg)
+    }
+}
+
+@Composable
+private fun RowScope.Cell(text: String, w: Float, color: Color) =
+    Text(text, style = bodyStyle(12, color), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(w).padding(end = 8.dp))
+
+@Composable
+private fun ProfileCard(p: Profile, focused: Boolean, active: Boolean, modifier: Modifier) {
+    val fg = if (focused) K.bg else K.fg
+    Column(modifier.height(150.dp).border(1.dp, if (focused) K.fg else K.line).background(if (focused) K.fg else Color.Transparent)) {
+        Box(Modifier.fillMaxWidth().height(54.dp).background(K.bg).drawBehind { preview(p) })
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(p.label, style = bodyStyle(15, fg), modifier = Modifier.weight(1f))
+                if (active) Text("[ activo ]", style = monoStyle(9, fg))
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(p.desc, style = bodyStyle(11, if (focused) K.bg.copy(alpha = 0.7f) else K.dim), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Muestra de cómo se ve cada perfil: píxeles, píxeles grandes y suaves, o líneas de barrido. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.preview(p: Profile) {
+    val cell = (if (p == Profile.NITIDO) 18 else 12).dp.toPx()
+    var y = 0f; var row = 0
+    while (y < size.height) {
+        var x = if (row % 2 == 0) 0f else cell
+        while (x < size.width) {
+            drawRect(Color.White.copy(alpha = if (p == Profile.NITIDO) 0.85f else 1f), Offset(x, y), Size(cell, cell))
+            x += cell * 2
+        }
+        y += cell; row++
+    }
+    if (p == Profile.CRT) {
+        val line = 3.dp.toPx()
+        var sy = 0f
+        while (sy < size.height) { drawRect(Color.Black.copy(alpha = 0.6f), Offset(0f, sy), Size(size.width, line / 2)); sy += line }
+    }
+}
+
+@Composable
+private fun StorageSection(games: List<Game>) {
+    val ctx = LocalContext.current
+    val volumes by produceState(emptyList<Triple<String, Long, Long>>()) {
+        value = withContext(Dispatchers.IO) {
+            val sm = ctx.getSystemService(StorageManager::class.java)
+            sm.storageVolumes.mapNotNull { v ->
+                val dir = v.directory ?: return@mapNotNull null
+                runCatching { StatFs(dir.absolutePath).let { Triple(v.getDescription(ctx), it.availableBytes, it.totalBytes) } }.getOrNull()
+            }
+        }
+    }
+    val roms by produceState("") { value = withContext(Dispatchers.IO) { Scanner.romRoots(ctx).firstOrNull()?.absolutePath ?: "—" } }
+
+    Column(Modifier.fillMaxSize()) {
+        Text(accentTitle("Tu", "espacio."), style = titleStyle(40))
+        Spacer(Modifier.height(18.dp))
+        volumes.forEach { (name, free, total) ->
+            Column(Modifier.fillMaxWidth().edges(bottom = true).padding(vertical = 12.dp)) {
+                Row {
+                    Text(name, style = bodyStyle(15), modifier = Modifier.weight(1f))
+                    Text("${sizeLabel(free)} LIBRES DE ${sizeLabel(total)}", style = monoStyle(10))
+                }
+                Spacer(Modifier.height(8.dp))
+                ProgressBar(if (total > 0) 1f - free.toFloat() / total else 0f)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("CARPETA DE JUEGOS", style = monoStyle(9))
+        Spacer(Modifier.height(4.dp))
+        Text(roms, style = bodyStyle(13, K.dim), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(16.dp))
+        Text("JUEGOS POR SISTEMA", style = monoStyle(9))
+        Spacer(Modifier.height(4.dp))
+        val counts = SYSTEMS.mapNotNull { s -> games.count { it.system == s }.takeIf { it > 0 }?.let { "${s.short} · $it" } }
+        Text(if (counts.isEmpty()) "Ninguno todavía" else counts.joinToString("    "), style = bodyStyle(13, K.dim))
+    }
+}
+
+@Composable
+private fun AboutSection() {
+    Column(Modifier.fillMaxSize()) {
+        Text(accentTitle("krnl/", "arcade"), style = titleStyle(52))
+        Spacer(Modifier.height(10.dp))
+        Text("VERSIÓN ${BuildConfig.VERSION_NAME} · HECHO POR KRNLCO · KRNLCO.DEV", style = monoStyle(10))
+        Spacer(Modifier.height(22.dp))
+        listOf(
+            "Tienda" to "Homebrew Hub (hh.gbdev.io): solo juegos con licencia declarada, nunca hacks de juegos comerciales.",
+            "Tu colección" to "Solo tus propias copias. krnl/arcade nunca incluye ni enlaza ROMs comerciales.",
+            "Imagen" to "Perfiles para RetroArch con shaders krnl. Los demás emuladores se ajustan dentro de cada uno.",
+            "Fuentes" to "Geist, Geist Mono e Instrument Serif, con licencia SIL Open Font License 1.1.",
+        ).forEach { (k, v) ->
+            Row(Modifier.fillMaxWidth().edges(bottom = true).padding(vertical = 12.dp)) {
+                Text(k.uppercase(), style = monoStyle(10), modifier = Modifier.width(190.dp))
+                Text(v, style = bodyStyle(13, K.dim), modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}

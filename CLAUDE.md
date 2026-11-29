@@ -35,12 +35,17 @@ Barra superior: logo `krnl/arcade`, tabs, estado, batería. Pie: ayudas de boton
 - Verificar fuente y licencia de cada homebrew antes de listarlo (los de la maqueta son ejemplos).
 
 ## Roadmap
-1. Limpiar Android del RP5 por ADB desde la Mac (`pm uninstall --user 0`, reversible) con Depuración USB activada.
-2. Esqueleto de la app: Biblioteca escaneando ROMs de la microSD + lanzar emulador.
-3. Arte y metadatos automáticos.
-4. Tienda (catálogos homebrew) y sincronización de la colección propia.
-5. Ajustes de imagen por sistema.
+1. Limpiar Android del RP5 por ADB desde la Mac (`pm uninstall --user 0`, reversible) con Depuración USB activada. *(pendiente: falta la lista de paquetes del usuario)*
+2. ✅ Esqueleto: Biblioteca escaneando ROMs + lanzar emulador; launcher HOME; crea `ROMs/<sistema>/` sola.
+3. Arte y metadatos automáticos. *(parcial: la Tienda guarda la portada en `ROMs/<sistema>/media/`)*
+4. Tienda: ✅ Homebrew Hub (GB/GBC/GBA/NES, solo `typetag=game` con licencia declarada) + Descargas. Pendiente: itch.io y sincronización de la colección desde la Mac.
+5. ✅ Ajustes de imagen (Original/Nítido/CRT) para RetroArch vía `CONFIGFILE` propio + shaders krnl. Apagado por defecto. Falta probarlo en el RP5.
 6. Empaquetar APK firmado → GitHub Releases (+ Obtainium) y después itch.io.
+
+## Cómo está hecho
+- Builds: GitHub Actions compila el APK en cada push (`.github/workflows/apk.yml`), versión `0.1.<run>`.
+- Escala: la UI se diseña en px de la maqueta (1280×720); el texto se agranda en `ui/Theme.kt` (`MONO_SCALE`, `BODY_SCALE`, `TITLE_SCALE`).
+- Pestañas: Biblioteca · Tienda · Descargas · Ajustes · Apps (L2/R2). Apps incluye acceso a Ajustes de Android y a Pantalla de inicio.
 
 ## Pendientes
 - Comprar microSD de 256 GB (A2/U3; Samsung EVO Select o SanDisk Extreme).

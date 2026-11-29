@@ -44,7 +44,12 @@ object Launcher {
                     component = ComponentName(pkg, "com.retroarch.browser.retroactivity.RetroActivityFuture")
                     putExtra("ROM", game.path)
                     putExtra("LIBRETRO", "/data/data/$pkg/cores/${emu.core}_libretro_android.so")
-                    putExtra("CONFIGFILE", "${Environment.getExternalStorageDirectory().absolutePath}/Android/data/$pkg/files/retroarch.cfg")
+                    // Con perfiles de imagen activos se usa el .cfg de krnl; si no, el de RetroArch.
+                    putExtra(
+                        "CONFIGFILE",
+                        ImageProfiles.configFor(ctx, game.system)
+                            ?: "${Environment.getExternalStorageDirectory().absolutePath}/Android/data/$pkg/files/retroarch.cfg",
+                    )
                     putExtra("IME", Settings.Secure.getString(ctx.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD))
                     putExtra("DATADIR", "/data/data/$pkg")
                     putExtra("SDCARD", Environment.getExternalStorageDirectory().absolutePath)

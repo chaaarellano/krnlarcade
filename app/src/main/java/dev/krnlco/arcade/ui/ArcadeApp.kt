@@ -46,6 +46,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import dev.krnlco.arcade.BuildConfig
+import dev.krnlco.arcade.Downloads
 import dev.krnlco.arcade.Game
 import dev.krnlco.arcade.Launcher
 import dev.krnlco.arcade.SYSTEMS
@@ -107,28 +109,12 @@ class ArcadeActions(
     val rescan: () -> Unit,
 )
 
-private enum class Btn { UP, DOWN, LEFT, RIGHT, A, B, X, Y, L1, R1, L2, R2, START, SELECT }
-
-// Control del RP5 + teclado (para probar en emulador o con teclado USB).
-private fun mapKey(code: Int): Btn? = when (code) {
-    AKey.KEYCODE_DPAD_UP, AKey.KEYCODE_W -> Btn.UP
-    AKey.KEYCODE_DPAD_DOWN, AKey.KEYCODE_S -> Btn.DOWN
-    AKey.KEYCODE_DPAD_LEFT, AKey.KEYCODE_A -> Btn.LEFT
-    AKey.KEYCODE_DPAD_RIGHT, AKey.KEYCODE_D -> Btn.RIGHT
-    AKey.KEYCODE_BUTTON_A, AKey.KEYCODE_ENTER, AKey.KEYCODE_DPAD_CENTER, AKey.KEYCODE_SPACE -> Btn.A
-    AKey.KEYCODE_BUTTON_B, AKey.KEYCODE_ESCAPE, AKey.KEYCODE_BACK -> Btn.B
-    AKey.KEYCODE_BUTTON_X, AKey.KEYCODE_F -> Btn.X
-    AKey.KEYCODE_BUTTON_Y -> Btn.Y
-    AKey.KEYCODE_BUTTON_L1, AKey.KEYCODE_Q -> Btn.L1
-    AKey.KEYCODE_BUTTON_R1, AKey.KEYCODE_E -> Btn.R1
-    AKey.KEYCODE_BUTTON_L2, AKey.KEYCODE_1 -> Btn.L2
-    AKey.KEYCODE_BUTTON_R2, AKey.KEYCODE_2 -> Btn.R2
-    AKey.KEYCODE_BUTTON_START, AKey.KEYCODE_TAB -> Btn.START
-    AKey.KEYCODE_BUTTON_SELECT -> Btn.SELECT
-    else -> null
-}
-
-private val TABS = listOf("Biblioteca", "Apps", "Tienda", "Descargas", "Ajustes")
+private val TABS = listOf("Biblioteca", "Tienda", "Descargas", "Ajustes", "Apps")
+private const val T_LIB = 0
+private const val T_STORE = 1
+private const val T_DL = 2
+private const val T_SETTINGS = 3
+private const val T_APPS = 4
 
 private data class Filter(val label: String, val games: List<Game>)
 
@@ -183,12 +169,15 @@ fun ArcadeApp(data: ArcadeData, actions: ArcadeActions) {
 @Composable
 private fun Screen(data: ArcadeData, actions: ArcadeActions) {
     val ctx = LocalContext.current
-    var tab by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    var tab by remember { mutableIntStateOf(T_LIB) }
     var filterIdx by remember { mutableIntStateOf(0) }
     var selPath by remember { mutableStateOf<String?>(null) }
     var appSel by remember { mutableIntStateOf(0) }
     var msg by remember { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
+    val store = remember { StoreModel() }
+    val settings = remember { SettingsModel() }
 
     val filters = remember(data.games, data.revision) { buildFilters(data.games, data.store) }
     val fi = filterIdx.coerceIn(0, max(0, filters.lastIndex))
@@ -196,6 +185,7 @@ private fun Screen(data: ArcadeData, actions: ArcadeActions) {
     val list = filter?.games.orEmpty()
     val selIdx = list.indexOfFirst { it.path == selPath }.let { if (it < 0) 0 else it }
     val game = list.getOrNull(selIdx)
+    val installed = remember(data.games) { installedKeys(data.games) }
     val apps by produceState(emptyList<AppEntry>(), data.revision) {
         value = withContext(Dispatchers.IO) { loadApps(ctx) }
     }
@@ -203,11 +193,14 @@ private fun Screen(data: ArcadeData, actions: ArcadeActions) {
     LaunchedEffect(msg) { if (msg != null) { delay(3500); msg = null } }
     LaunchedEffect(data.revision) { runCatching { focus.requestFocus() } }
 
+    val goLibrary = { tab = T_LIB }
+
     fun onBtn(b: Btn) {
         if (b == Btn.L2) { tab = (tab + TABS.size - 1) % TABS.size; return }
         if (b == Btn.R2) { tab = (tab + 1) % TABS.size; return }
+        if (b == Btn.START && tab != T_LIB) { tab = T_LIB; return }
         when (tab) {
-            0 -> when (b) {
+            T_LIB -> when (b) {
                 Btn.UP -> list.getOrNull(selIdx - 1)?.let { selPath = it.path }
                 Btn.DOWN -> list.getOrNull(selIdx + 1)?.let { selPath = it.path }
                 Btn.LEFT, Btn.L1 -> if (filters.isNotEmpty()) { filterIdx = (fi - 1 + filters.size) % filters.size; selPath = null }
@@ -215,19 +208,21 @@ private fun Screen(data: ArcadeData, actions: ArcadeActions) {
                 Btn.A -> if (!data.hasPermission) msg = actions.requestPermission() else game?.let { msg = actions.launchGame(it) }
                 Btn.X -> game?.let { actions.toggleFavorite(it) }
                 Btn.SELECT -> { actions.rescan(); msg = "Buscando juegos…" }
-                Btn.START -> tab = 1
+                Btn.START -> tab = T_APPS
                 else -> {}
             }
-            1 -> when (b) {
+            T_STORE -> onStoreBtn(b, store, ctx, scope, installed, goLibrary)?.let { msg = it }
+            T_DL -> onDownloadsBtn(b, ctx, goLibrary)?.let { msg = it }
+            T_SETTINGS -> onSettingsBtn(b, settings, ctx, goLibrary)?.let { msg = it }
+            T_APPS -> when (b) {
                 Btn.LEFT -> appSel = max(0, appSel - 1)
                 Btn.RIGHT -> appSel = min(apps.lastIndex, appSel + 1)
                 Btn.UP -> appSel = max(0, appSel - 6)
                 Btn.DOWN -> appSel = min(apps.lastIndex, appSel + 6)
                 Btn.A -> apps.getOrNull(appSel)?.let { msg = actions.openIntent(it.intent) }
-                Btn.B, Btn.START -> tab = 0
+                Btn.B -> tab = T_LIB
                 else -> {}
             }
-            else -> if (b == Btn.B || b == Btn.START) tab = 0
         }
     }
 
@@ -245,23 +240,31 @@ private fun Screen(data: ArcadeData, actions: ArcadeActions) {
         TopBar(tab)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {
-                0 -> LibraryScreen(data, filter, list, selIdx, game)
-                1 -> AppsScreen(apps, appSel)
-                2 -> Notice("[ próximamente ]", "Tienda", "legal.", "Homebrew de itch.io y Homebrew Hub, y tu propia colección. Nunca ROMs comerciales.")
-                3 -> Notice("[ próximamente ]", "Tus", "descargas.", "Homebrew gratis a la izquierda; tu colección sincronizando desde la Mac a la derecha.")
-                else -> Notice("[ próximamente ]", "Ajustes de", "imagen.", "Perfiles Original, Nítido y CRT, con resolución interna, proporción, filtro y marco por sistema.")
+                T_LIB -> LibraryScreen(data, filter, list, selIdx, game)
+                T_STORE -> StoreScreen(store, installed)
+                T_DL -> DownloadsScreen(data.revision)
+                T_SETTINGS -> SettingsScreen(settings, data.games)
+                else -> AppsScreen(apps, appSel)
             }
         }
         val hints = when (tab) {
-            0 -> if (data.hasPermission) listOf("A" to "Jugar", "X" to "Favorito", "L1 R1" to "Lista", "L2 R2" to "Sección", "SELECT" to "Buscar")
-                 else listOf("A" to "Dar permiso", "L2 R2" to "Sección")
-            1 -> listOf("A" to "Abrir", "B" to "Volver", "L2 R2" to "Sección")
-            else -> listOf("B" to "Volver", "L2 R2" to "Sección")
+            T_LIB -> if (data.hasPermission) listOf("A" to "Jugar", "X" to "Favorito", "L1 R1" to "Lista", "L2 R2" to "Sección", "SELECT" to "Buscar")
+                     else listOf("A" to "Dar permiso", "L2 R2" to "Sección")
+            T_STORE -> listOf("A" to "Instalar", "L1 R1" to "Consola", "Y" to "Recargar", "B" to "Volver")
+            T_DL -> listOf("Y" to "Reintentar", "L2 R2" to "Sección", "B" to "Volver")
+            T_SETTINGS -> when {
+                settings.section != 0 -> listOf("L1 R1" to "Apartado", "B" to "Volver")
+                settings.zone == 0 -> listOf("A" to "Activar", "Y" to "Apagar", "L1 R1" to "Apartado", "B" to "Volver")
+                else -> listOf("A" to "Cambiar", "L1 R1" to "Apartado", "B" to "Volver")
+            }
+            else -> listOf("A" to "Abrir", "B" to "Volver", "L2 R2" to "Sección")
         }
         val right = when (tab) {
-            0 -> "${data.games.size} juegos"
-            1 -> "${apps.size} apps"
-            else -> ""
+            T_LIB -> "${data.games.size} juegos"
+            T_STORE -> "Homebrew Hub"
+            T_DL -> "${Downloads.items.size} descargas"
+            T_APPS -> "${apps.size} apps"
+            else -> "v${BuildConfig.VERSION_NAME}"
         }
         Footer(hints, msg, right)
     }
@@ -292,7 +295,7 @@ private fun TopBar(tab: Int) {
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             TABS.forEachIndexed { i, t ->
                 val on = i == tab
-                val color = when { on -> K.bg; i >= 2 -> K.fg.copy(alpha = 0.3f); else -> K.dim }
+                val color = if (on) K.bg else K.dim
                 Text(
                     t.uppercase(), style = monoStyle(11, color),
                     modifier = Modifier.background(if (on) K.fg else Color.Transparent).padding(horizontal = 10.dp, vertical = 6.dp),
@@ -322,9 +325,6 @@ private fun Footer(hints: List<Pair<String, String>>, msg: String?, right: Strin
     }
 }
 
-@Composable
-private fun Hairline() = Box(Modifier.fillMaxWidth().height(1.dp).background(K.line))
-
 /* ---------------- biblioteca ---------------- */
 
 @Composable
@@ -351,22 +351,7 @@ private fun LibraryScreen(data: ArcadeData, filter: Filter?, list: List<Game>, s
 
 @Composable
 private fun ArtPanel(game: Game?) {
-    Box(
-        Modifier
-            .width(580.dp)
-            .fillMaxHeight()
-            .border(1.dp, K.line)
-            .drawBehind {
-                // Matriz de puntos, como el fondo de krnlco.dev
-                val step = 13.dp.toPx(); val r = 1.dp.toPx()
-                var y = step / 2
-                while (y < size.height) {
-                    var x = step / 2
-                    while (x < size.width) { drawCircle(K.dot, r, Offset(x, y)); x += step }
-                    y += step
-                }
-            },
-    ) {
+    Box(Modifier.width(580.dp).fillMaxHeight().border(1.dp, K.line).dots()) {
         AnimatedContent(
             targetState = game,
             contentKey = { it?.path },
@@ -378,8 +363,12 @@ private fun ArtPanel(game: Game?) {
         ) { g ->
             Box(Modifier.fillMaxSize()) {
                 if (g != null) {
-                    Text("[ sin arte ]", style = monoStyle(11), modifier = Modifier.align(Alignment.TopStart).padding(20.dp))
-                    Text(g.system.short, style = titleStyle(190), modifier = Modifier.align(Alignment.Center))
+                    if (g.art != null) {
+                        FileImage(g.art, Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 48.dp))
+                    } else {
+                        Text("[ sin arte ]", style = monoStyle(11), modifier = Modifier.align(Alignment.TopStart).padding(20.dp))
+                        Text(g.system.short, style = titleStyle(190), modifier = Modifier.align(Alignment.Center))
+                    }
                     Text(
                         g.file, style = monoStyle(10), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.align(Alignment.BottomStart).padding(20.dp),
@@ -451,22 +440,6 @@ private fun RowScope.Spec(label: String, value: String) {
 }
 
 @Composable
-private fun ActionButton(key: String, label: String, filled: Boolean) {
-    val fg = if (filled) K.bg else K.fg
-    Row(
-        Modifier
-            .background(if (filled) K.fg else Color.Transparent)
-            .border(1.dp, K.fg)
-            .padding(horizontal = 16.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("[$key]", style = monoStyle(10, if (filled) K.bg.copy(alpha = 0.6f) else K.dim))
-        Spacer(Modifier.width(10.dp))
-        Text(label.uppercase(), style = monoStyle(11, fg))
-    }
-}
-
-@Composable
 private fun GameRow(i: Int, g: Game, selected: Boolean) {
     val fg = if (selected) K.bg else K.fg
     val dim = if (selected) K.bg.copy(alpha = 0.6f) else K.dim
@@ -531,27 +504,6 @@ private fun AppTile(a: AppEntry, selected: Boolean) {
 }
 
 /* ---------------- piezas comunes ---------------- */
-
-private fun serifSpan() = SpanStyle(fontFamily = Serif, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Normal, letterSpacing = 0.sp)
-
-@Composable
-private fun Notice(kicker: String, title: String, accent: String, body: String) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 48.dp), verticalArrangement = Arrangement.Bottom) {
-        Text(kicker, style = monoStyle(11))
-        Spacer(Modifier.height(20.dp))
-        Text(buildAnnotatedString { append("$title "); withStyle(serifSpan()) { append(accent) } }, style = titleStyle(76))
-        if (body.isNotEmpty()) {
-            Spacer(Modifier.height(24.dp))
-            Text(body, style = bodyStyle(16, K.dim), modifier = Modifier.widthIn(max = 1000.dp))
-        }
-    }
-}
-
-private fun Modifier.hairlines() = drawBehind {
-    val w = 1.dp.toPx()
-    drawRect(K.line, topLeft = Offset.Zero, size = androidx.compose.ui.geometry.Size(size.width, w))
-    drawRect(K.line, topLeft = Offset(0f, size.height - w), size = androidx.compose.ui.geometry.Size(size.width, w))
-}
 
 private fun playtime(ms: Long): String {
     if (ms < 60_000) return "—"

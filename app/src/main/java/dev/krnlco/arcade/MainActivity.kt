@@ -44,6 +44,9 @@ class MainActivity : ComponentActivity() {
             override fun handleOnBackPressed() {}
         })
 
+        // Al terminar una descarga de la Tienda, el juego aparece solo en la Biblioteca.
+        Downloads.onFinished = { if (hasPermission) rescan() }
+
         val actions = ArcadeActions(
             launchGame = { game ->
                 store.begin(game.path)

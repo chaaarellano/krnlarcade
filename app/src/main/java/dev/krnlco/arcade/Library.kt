@@ -11,6 +11,8 @@ data class Game(
     val file: String,
     val ext: String,
     val system: GameSystem,
+    /** Portada local: ROMs/<sistema>/media/<juego>.png|jpg (la Tienda la guarda al descargar). */
+    val art: String? = null,
 )
 
 /** Busca juegos en ROMs/<sistema>/ de la memoria interna y de cada microSD. */
@@ -81,7 +83,8 @@ object Scanner {
             // Juegos de varios discos: si hay .m3u se muestra solo esa lista; si hay .cue, se ocultan sus .bin.
             if (hasM3u && ext in setOf("cue", "chd", "iso", "bin", "img")) continue
             if (hasCue && ext in setOf("bin", "img") && sys.id in setOf("psx", "pce", "dc")) continue
-            out += Game(f.absolutePath, cleanTitle(f.nameWithoutExtension), f.name, ext, sys)
+            val art = listOf("png", "jpg", "jpeg").map { File(dir, "media/${f.nameWithoutExtension}.$it") }.firstOrNull { it.isFile }
+            out += Game(f.absolutePath, cleanTitle(f.nameWithoutExtension), f.name, ext, sys, art?.absolutePath)
         }
     }
 
