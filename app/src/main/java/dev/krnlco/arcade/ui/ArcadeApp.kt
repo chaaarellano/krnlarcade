@@ -165,12 +165,16 @@ private fun loadApps(ctx: Context): List<AppEntry> {
     return pinned + apps
 }
 
+/** Cuánto más grande va el texto respecto a la maqueta. EDITA aquí si se ve chico o grande. */
+private const val TEXT_SCALE = 1.3f
+
 /** Escala la UI para que 1.dp = 1 px de la maqueta (1280×720), en cualquier pantalla 16:9. */
 @Composable
 fun ArcadeApp(data: ArcadeData, actions: ArcadeActions) {
     BoxWithConstraints(Modifier.fillMaxSize().background(K.bg)) {
         val s = min(constraints.maxWidth / 1280f, constraints.maxHeight / 720f)
-        CompositionLocalProvider(LocalDensity provides Density(s, 1f)) {
+        // TEXT_SCALE: la maqueta está pensada a tamaño de monitor; en 5.5" el texto necesita ser más grande.
+        CompositionLocalProvider(LocalDensity provides Density(s, TEXT_SCALE)) {
             Box(Modifier.size(1280.dp, 720.dp).align(Alignment.Center)) {
                 Screen(data, actions)
             }
