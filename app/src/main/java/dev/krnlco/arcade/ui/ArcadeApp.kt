@@ -337,8 +337,9 @@ private fun LibraryScreen(data: ArcadeData, filter: Filter?, list: List<Game>, s
         !data.scanned -> Notice("[ buscando ]", "Buscando", "juegos…", "")
         data.games.isEmpty() -> Notice(
             "[ biblioteca vacía ]", "Aún no hay", "juegos.",
-            "Crea la carpeta ROMs en tu microSD con una carpeta por sistema y pon ahí tus juegos (homebrew o tus propias copias). Luego presiona SELECT.\n\n" +
-                SYSTEMS.joinToString("   ") { "ROMs/" + it.folders.first() },
+            "Ya preparé la carpeta ROMs en tu memoria, con una carpeta por sistema. Pon tus juegos en la que corresponda " +
+                "(homebrew o tus propias copias) y presiona SELECT.\n\n" +
+                SYSTEMS.joinToString("   ") { it.folders.first() },
         )
         else -> Row(Modifier.fillMaxSize().padding(start = 40.dp, end = 40.dp, top = 24.dp, bottom = 24.dp)) {
             ArtPanel(game)

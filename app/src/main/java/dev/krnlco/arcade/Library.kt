@@ -24,7 +24,37 @@ object Scanner {
         }
     }
 
+    /**
+     * Crea ROMs/ con una carpeta por sistema, para que nadie tenga que hacerlas a mano.
+     * Si ya existe una carpeta ROMs, solo agrega las de sistemas que falten.
+     * Si no existe, la crea en la microSD (o en la memoria interna si no hay microSD).
+     */
+    fun ensureFolders(ctx: Context): File? {
+        val root = romRoots(ctx).firstOrNull() ?: run {
+            val sm = ctx.getSystemService(StorageManager::class.java)
+            val base = sm.storageVolumes.firstOrNull { it.isRemovable && it.directory != null }?.directory
+                ?: Environment.getExternalStorageDirectory()
+            File(base, "ROMs")
+        }
+        if (!root.isDirectory && !root.mkdirs()) return null
+        val existing = root.listFiles()?.filter { it.isDirectory }?.map { it.name.lowercase() }.orEmpty().toSet()
+        for (sys in SYSTEMS) {
+            if (sys.folders.none { it in existing }) File(root, sys.folders.first()).mkdirs()
+        }
+        val readme = File(root, "LEEME.txt")
+        if (!readme.exists()) runCatching {
+            readme.writeText(
+                "krnl/arcade\n\n" +
+                    "Pon tus juegos en la carpeta de cada sistema (solo homebrew o tus propias copias).\n" +
+                    "Luego, en krnl/arcade, presiona SELECT para buscarlos.\n\n" +
+                    SYSTEMS.joinToString("\n") { "${it.folders.first().padEnd(6)} ${it.name}" } + "\n",
+            )
+        }
+        return root
+    }
+
     fun scan(ctx: Context): List<Game> {
+        runCatching { ensureFolders(ctx) }
         val games = mutableListOf<Game>()
         for (root in romRoots(ctx)) {
             val dirs = root.listFiles()?.filter { it.isDirectory }.orEmpty()
