@@ -40,7 +40,12 @@ Barra superior: logo `krnl/arcade`, tabs, estado, batería. Pie: ayudas de boton
 3. Arte y metadatos automáticos. *(parcial: la Tienda guarda la portada en `ROMs/<sistema>/media/`)*
 4. Tienda: ✅ Homebrew Hub (GB/GBC/GBA/NES, solo `typetag=game` con licencia declarada) + Descargas. Pendiente: itch.io y sincronización de la colección desde la Mac.
 5. ✅ Ajustes de imagen (Original/Nítido/CRT) para RetroArch vía `CONFIGFILE` propio + shaders krnl. Apagado por defecto. Falta probarlo en el RP5.
-6. Empaquetar APK firmado → GitHub Releases (+ Obtainium) y después itch.io.
+6. ✅ Tu colección: la consola recibe juegos por Wi-Fi (servidor local + PIN, página `assets/transfer.html`).
+7. 🚧 Motor krnl: LibretroDroid 0.14.0 (GPL-3.0) corre los núcleos dentro de la app (`GameActivity`, menú `GameMenuActivity`). Núcleos de buildbot.libretro.com en `filesDir/cores`, instalación inicial automática. PS2/GC/PSP/DC siguen externos. Falta probar en el RP5.
+8. Empaquetar APK firmado → GitHub Releases (+ Obtainium) y después itch.io.
+
+## Licencia
+krnl/arcade es GPL-3.0 (por LibretroDroid). Si se distribuye, el código debe publicarse. Donaciones: `DONATE_URL` en `ui/SettingsScreen.kt`.
 
 ## Cómo está hecho
 - Builds: GitHub Actions compila el APK en cada push (`.github/workflows/apk.yml`), versión `0.1.<run>`.

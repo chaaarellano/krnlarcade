@@ -43,5 +43,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Motor krnl: juegos corriendo dentro de krnl/arcade. -->
+        <activity
+            android:name=".GameActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
+            android:resizeableActivity="false" />
+        <activity
+            android:name=".GameMenuActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Krnl.Overlay"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode" />
     </application>
 </manifest>

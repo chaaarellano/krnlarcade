@@ -29,10 +29,26 @@ object Launcher {
         }
     }
 
+    /** ¿Este sistema corre dentro de krnl/arcade (núcleo instalado y motor activo)? */
+    fun usesEngine(ctx: Context, sys: GameSystem): Boolean {
+        val core = Cores.coreFor(sys) ?: return false
+        return Cores.enabled(ctx) && Cores.installed(ctx, core)
+    }
+
+    /** Cómo se va a abrir este sistema, para la ficha del juego. */
+    fun label(ctx: Context, sys: GameSystem): String =
+        if (usesEngine(ctx, sys)) "krnl · " + (Cores.LABELS[Cores.coreFor(sys)] ?: "")
+        else pick(ctx, sys)?.label?.substringAfter("· ") ?: "No instalado"
+
     /** Devuelve null si abrió el juego, o un mensaje para mostrar si no pudo. */
     fun launch(ctx: Context, game: Game): String? {
+        if (usesEngine(ctx, game.system)) {
+            ctx.startActivity(GameActivity.intent(ctx, game))
+            return null
+        }
         val emu = pick(ctx, game.system)
-            ?: return "Instala ${game.system.emulators.joinToString(" o ") { it.label.substringBefore(" ·") }} para jugar ${game.system.short}"
+            ?: return if (Cores.coreFor(game.system) != null) "Falta el emulador de ${game.system.short}: Ajustes → Emuladores → A"
+                      else "Instala ${game.system.emulators.joinToString(" o ") { it.label.substringBefore(" ·") }} para jugar ${game.system.short}"
         val intent = when (emu) {
             is Standalone -> Intent(Intent.ACTION_MAIN).apply {
                 component = ComponentName(emu.pkg, emu.activity)

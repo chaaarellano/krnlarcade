@@ -10,6 +10,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // LibretroDroid (motor de emulación) se publica en JitPack.
+        maven("https://jitpack.io")
     }
 }
 rootProject.name = "krnlarcade"

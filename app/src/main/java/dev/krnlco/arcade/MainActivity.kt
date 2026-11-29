@@ -48,6 +48,9 @@ class MainActivity : ComponentActivity() {
         Downloads.onFinished = { if (hasPermission) rescan() }
         Transfer.onReceived = { if (hasPermission) rescan() }
 
+        // Instalación inicial: baja solos los emuladores (núcleos) del motor krnl la primera vez.
+        if (!Cores.setupDone(this)) Cores.installMissing(this) { revision++ }
+
         val actions = ArcadeActions(
             launchGame = { game ->
                 store.begin(game.path)

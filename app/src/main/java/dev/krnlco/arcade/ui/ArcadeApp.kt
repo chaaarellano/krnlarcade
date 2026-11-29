@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import dev.krnlco.arcade.BuildConfig
+import dev.krnlco.arcade.Cores
 import dev.krnlco.arcade.Downloads
 import dev.krnlco.arcade.Transfer
 import dev.krnlco.arcade.Game
@@ -254,7 +255,8 @@ private fun Screen(data: ArcadeData, actions: ArcadeActions) {
             T_STORE -> listOf("A" to "Instalar", "L1 R1" to "Consola", "Y" to "Recargar", "B" to "Volver")
             T_DL -> listOf("X" to if (Transfer.active) "Dejar de recibir" else "Recibir por Wi-Fi", "Y" to "Reintentar", "B" to "Volver")
             T_SETTINGS -> when {
-                settings.section == 2 && DONATE_URL.isNotEmpty() -> listOf("A" to "Apoyar", "L1 R1" to "Apartado", "B" to "Volver")
+                settings.section == 1 -> listOf("A" to "Instalar", "Y" to if (Cores.enabled(ctx)) "Usar RetroArch" else "Usar motor krnl", "L1 R1" to "Apartado", "B" to "Volver")
+                settings.section == S_ABOUT && DONATE_URL.isNotEmpty() -> listOf("A" to "Apoyar", "L1 R1" to "Apartado", "B" to "Volver")
                 settings.section != 0 -> listOf("L1 R1" to "Apartado", "B" to "Volver")
                 settings.zone == 0 -> listOf("A" to "Activar", "Y" to "Apagar", "L1 R1" to "Apartado", "B" to "Volver")
                 else -> listOf("A" to "Cambiar", "L1 R1" to "Apartado", "B" to "Volver")
@@ -386,7 +388,7 @@ private fun RowScope.Details(data: ArcadeData, filter: Filter?, list: List<Game>
     val ctx = LocalContext.current
     Column(Modifier.weight(1f).fillMaxHeight()) {
         if (game == null) return@Column
-        val emu = remember(game.system, data.revision) { Launcher.pick(ctx, game.system)?.label ?: "No instalado" }
+        val emu = remember(game.system, data.revision, Cores.revision) { Launcher.label(ctx, game.system) }
         val fav = remember(game.path, data.revision) { game.path in data.store.favorites() }
 
         Text("[ ${game.system.short} ] · ${game.system.name.uppercase()}", style = monoStyle(11), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -397,7 +399,7 @@ private fun RowScope.Details(data: ArcadeData, filter: Filter?, list: List<Game>
         Row(Modifier.fillMaxWidth().hairlines()) {
             Spec("Jugado", playtime(data.store.playtime(game.path)))
             Spec("Última vez", ago(data.store.lastPlayed(game.path)))
-            Spec("Emulador", emu.substringAfter("· "))
+            Spec("Emulador", emu)
         }
         Spacer(Modifier.height(16.dp))
 

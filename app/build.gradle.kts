@@ -61,4 +61,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     // Servidor web mínimo para recibir juegos por Wi-Fi desde cualquier computadora.
     implementation("org.nanohttpd:nanohttpd:2.3.1")
+    // Motor krnl: frontend libretro (GPL-3.0), el mismo que usa Lemuroid. Los núcleos se descargan aparte.
+    implementation("com.github.Swordfish90:LibretroDroid:0.14.0")
 }

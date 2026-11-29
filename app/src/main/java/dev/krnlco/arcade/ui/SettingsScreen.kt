@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.krnlco.arcade.BuildConfig
+import dev.krnlco.arcade.Cores
 import dev.krnlco.arcade.Game
 import dev.krnlco.arcade.GameSystem
 import dev.krnlco.arcade.ImageProfiles
@@ -50,7 +51,9 @@ import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
 
-private val SECTIONS = listOf("Imagen", "Almacenamiento", "Acerca de")
+private val SECTIONS = listOf("Imagen", "Emuladores", "Almacenamiento", "Acerca de")
+private const val S_ENGINE = 1
+internal const val S_ABOUT = 3
 
 /**
  * Enlace de "regálame un café" (Ko-fi, Buy Me a Coffee, GitHub Sponsors…).
@@ -71,7 +74,7 @@ internal class SettingsModel {
     var rev by mutableIntStateOf(0)
 }
 
-private fun usesRetroArch(ctx: Context, sys: GameSystem) = Launcher.pick(ctx, sys) is RetroArchCore
+private fun usesRetroArch(ctx: Context, sys: GameSystem) = Launcher.usesEngine(ctx, sys) || Launcher.pick(ctx, sys) is RetroArchCore
 
 internal fun onSettingsBtn(b: Btn, m: SettingsModel, ctx: Context, goBack: () -> Unit): String? {
     when (b) {
@@ -80,7 +83,22 @@ internal fun onSettingsBtn(b: Btn, m: SettingsModel, ctx: Context, goBack: () ->
         Btn.B -> { goBack(); return null }
         else -> {}
     }
-    if (m.section == 2 && b == Btn.A && DONATE_URL.isNotEmpty()) {
+    if (m.section == S_ENGINE) {
+        when (b) {
+            Btn.A -> {
+                if (Cores.busy) return "Ya se están instalando"
+                if (Cores.all().all { Cores.installed(ctx, it) }) return "Todos los emuladores ya están instalados"
+                Cores.installMissing(ctx) { m.rev++ }
+                return "Instalando emuladores…"
+            }
+            Btn.Y -> {
+                Cores.setEnabled(ctx, !Cores.enabled(ctx)); m.rev++
+                return if (Cores.enabled(ctx)) "Los juegos abren con el motor krnl" else "Los juegos abren con RetroArch y compañía"
+            }
+            else -> return null
+        }
+    }
+    if (m.section == S_ABOUT && b == Btn.A && DONATE_URL.isNotEmpty()) {
         return Launcher.openApp(ctx, android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(DONATE_URL)))
     }
     if (m.section != 0) return null
@@ -107,7 +125,7 @@ internal fun onSettingsBtn(b: Btn, m: SettingsModel, ctx: Context, goBack: () ->
             val cur = OVERRIDES.indexOf(ImageProfiles.override(ctx, sys))
             val next = OVERRIDES[(cur + (if (b == Btn.LEFT) -1 else 1) + OVERRIDES.size) % OVERRIDES.size]
             ImageProfiles.setOverride(ctx, sys, next); m.rev++
-            if (!ImageProfiles.isOn(ctx)) return "Activa un perfil arriba (A) para que se aplique"
+            if (!ImageProfiles.isOn(ctx) && !Launcher.usesEngine(ctx, sys)) return "Activa un perfil arriba (A) para que RetroArch lo use"
         }
         else -> {}
     }
@@ -129,7 +147,8 @@ internal fun SettingsScreen(m: SettingsModel, games: List<Game>) {
         Box(Modifier.weight(1f).fillMaxHeight().padding(start = 36.dp, end = 40.dp, top = 22.dp)) {
             when (m.section) {
                 0 -> ImageSection(m)
-                1 -> StorageSection(games)
+                S_ENGINE -> EngineSection(m)
+                2 -> StorageSection(games)
                 else -> AboutSection()
             }
         }
@@ -147,9 +166,8 @@ private fun ImageSection(m: SettingsModel) {
         Text(accentTitle("Cómo se ve,", "tú decides."), style = titleStyle(40))
         Spacer(Modifier.height(8.dp))
         Text(
-            if (on) "[ activo ] los juegos de RetroArch usan el perfil ${global.label}"
-            else "[ apagado ] RetroArch usa su propia configuración · A para activar",
-            style = monoStyle(10, if (on) K.fg else K.dim), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            "[ motor krnl: ${global.label} ] · " + if (on) "RetroArch también usa el perfil" else "RetroArch: su propia configuración (A para aplicarle el perfil)",
+            style = monoStyle(10, K.fg), maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -181,11 +199,11 @@ private fun RowScope.HeaderCell(label: String, w: Float) =
 @Suppress("UNUSED_PARAMETER")
 private fun SystemRow(s: GameSystem, focused: Boolean, on: Boolean, global: Profile, rev: Int) {
     val ctx = LocalContext.current
-    val emu = Launcher.pick(ctx, s)
-    val ra = emu is RetroArchCore
+    val engine = Launcher.usesEngine(ctx, s)
+    val ra = engine || Launcher.pick(ctx, s) is RetroArchCore
     val ov = ImageProfiles.override(ctx, s)
     val eff = ov ?: global
-    val fg = if (focused) K.bg else if (ra && on) K.fg else K.dim
+    val fg = if (focused) K.bg else if (engine || (ra && on)) K.fg else K.dim
     Row(
         Modifier.fillMaxWidth().height(40.dp).background(if (focused) K.fg else Color.Transparent).edges(bottom = true),
         verticalAlignment = Alignment.CenterVertically,
@@ -194,7 +212,7 @@ private fun SystemRow(s: GameSystem, focused: Boolean, on: Boolean, global: Prof
         Cell(if (!ra) "—" else ov?.label ?: "${global.label} · general", 1.4f, fg)
         Cell(if (!ra) "—" else eff.scale, 0.9f, fg)
         Cell(if (!ra) "—" else eff.filter, 1.3f, fg)
-        Cell(emu?.label?.substringAfter("· ") ?: "No instalado", 1.5f, fg)
+        Cell(Launcher.label(ctx, s), 1.5f, fg)
     }
 }
 
@@ -234,6 +252,50 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.preview(p: Profile)
         val line = 3.dp.toPx()
         var sy = 0f
         while (sy < size.height) { drawRect(Color.Black.copy(alpha = 0.6f), Offset(0f, sy), Size(size.width, line / 2)); sy += line }
+    }
+}
+
+@Composable
+private fun EngineSection(m: SettingsModel) {
+    val ctx = LocalContext.current
+    val rev = m.rev + Cores.revision
+    val cores = Cores.all()
+    val done = cores.count { Cores.installed(ctx, it) }
+    val on = Cores.enabled(ctx)
+    Column(Modifier.fillMaxSize()) {
+        Text(accentTitle("Los emuladores,", "adentro."), style = titleStyle(40))
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "[ $done de ${cores.size} instalados ] · " + if (on) "motor krnl activo" else "motor krnl apagado: se usa RetroArch",
+            style = monoStyle(10, if (on) K.fg else K.dim),
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Los juegos corren dentro de krnl/arcade: sin apps extra, con menú de pausa (Atrás o Select + Start), estados guardados y regreso directo a la Biblioteca. Los núcleos se bajan del servidor oficial de libretro. PS2, GameCube, PSP y Dreamcast siguen con su emulador externo.",
+            style = bodyStyle(12, K.dim),
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth().edges(bottom = true).padding(bottom = 8.dp)) {
+            HeaderCell("Sistemas", 1.6f); HeaderCell("Núcleo", 1.4f); HeaderCell("Estado", 1.2f)
+        }
+        LazyColumn(Modifier.weight(1f)) {
+            itemsIndexed(cores, key = { _, c -> c }) { _, core ->
+                val systems = Cores.INTERNAL.filterValues { it == core }.keys.mapNotNull { id -> SYSTEMS.firstOrNull { it.id == id }?.short }
+                val p = Cores.progress[core]
+                val status = when {
+                    p != null -> "${(p * 100).toInt()}%"
+                    Cores.failed[core] != null -> "Error · A reintenta"
+                    Cores.installed(ctx, core) -> "Instalado"
+                    else -> "No instalado"
+                }
+                Row(Modifier.fillMaxWidth().height(38.dp).edges(bottom = true), verticalAlignment = Alignment.CenterVertically) {
+                    Cell(systems.joinToString(" · "), 1.6f, K.fg)
+                    Cell(Cores.LABELS[core] ?: core, 1.4f, K.dim)
+                    Cell(status, 1.2f, if (status == "Instalado") K.fg else K.dim)
+                }
+                check(rev >= 0) // redibuja la fila cuando cambia una instalación
+            }
+        }
     }
 }
 
