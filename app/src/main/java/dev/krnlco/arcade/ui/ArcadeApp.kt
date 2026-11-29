@@ -165,16 +165,13 @@ private fun loadApps(ctx: Context): List<AppEntry> {
     return pinned + apps
 }
 
-/** Cuánto más grande va el texto respecto a la maqueta. EDITA aquí si se ve chico o grande. */
-private const val TEXT_SCALE = 1.3f
-
 /** Escala la UI para que 1.dp = 1 px de la maqueta (1280×720), en cualquier pantalla 16:9. */
 @Composable
 fun ArcadeApp(data: ArcadeData, actions: ArcadeActions) {
     BoxWithConstraints(Modifier.fillMaxSize().background(K.bg)) {
         val s = min(constraints.maxWidth / 1280f, constraints.maxHeight / 720f)
-        // TEXT_SCALE: la maqueta está pensada a tamaño de monitor; en 5.5" el texto necesita ser más grande.
-        CompositionLocalProvider(LocalDensity provides Density(s, TEXT_SCALE)) {
+        // El tamaño del texto se ajusta en Theme.kt (MONO_SCALE, BODY_SCALE, TITLE_SCALE).
+        CompositionLocalProvider(LocalDensity provides Density(s, 1f)) {
             Box(Modifier.size(1280.dp, 720.dp).align(Alignment.Center)) {
                 Screen(data, actions)
             }
@@ -288,7 +285,7 @@ private fun TopBar(tab: Int) {
             buildAnnotatedString {
                 append("krnl"); withStyle(SpanStyle(color = K.dim)) { append("/") }; append("arcade")
             },
-            style = TextStyle(fontFamily = Geist, fontWeight = FontWeight(600), fontSize = 20.sp, letterSpacing = (-0.6).sp, color = K.fg),
+            style = TextStyle(fontFamily = Geist, fontWeight = FontWeight(600), fontSize = 28.sp, letterSpacing = (-0.9).sp, color = K.fg),
         )
         Spacer(Modifier.width(48.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -310,12 +307,12 @@ private fun TopBar(tab: Int) {
 @Composable
 private fun Footer(hints: List<Pair<String, String>>, msg: String?, right: String) {
     Hairline()
-    Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 40.dp), verticalAlignment = Alignment.CenterVertically) {
         hints.forEach { (k, label) ->
             Text(k, style = monoStyle(10, K.bg), modifier = Modifier.background(K.fg).padding(horizontal = 5.dp, vertical = 2.dp))
             Spacer(Modifier.width(8.dp))
             Text(label.uppercase(), style = monoStyle(11))
-            Spacer(Modifier.width(24.dp))
+            Spacer(Modifier.width(22.dp))
         }
         Spacer(Modifier.weight(1f))
         Text(msg ?: right, style = monoStyle(11, if (msg != null) K.fg else K.dim), maxLines = 1)
@@ -341,7 +338,7 @@ private fun LibraryScreen(data: ArcadeData, filter: Filter?, list: List<Game>, s
                 "(homebrew o tus propias copias) y presiona SELECT.\n\n" +
                 SYSTEMS.joinToString("   ") { it.folders.first() },
         )
-        else -> Row(Modifier.fillMaxSize().padding(start = 40.dp, end = 40.dp, top = 24.dp, bottom = 24.dp)) {
+        else -> Row(Modifier.fillMaxSize().padding(start = 40.dp, end = 40.dp, top = 20.dp, bottom = 20.dp)) {
             ArtPanel(game)
             Spacer(Modifier.width(40.dp))
             Details(data, filter, list, selIdx, game)
@@ -398,25 +395,24 @@ private fun RowScope.Details(data: ArcadeData, filter: Filter?, list: List<Game>
         val emu = remember(game.system, data.revision) { Launcher.pick(ctx, game.system)?.label ?: "No instalado" }
         val fav = remember(game.path, data.revision) { game.path in data.store.favorites() }
 
-        Text("[ ${game.system.short} ] · ${game.system.name.uppercase()}", style = monoStyle(11))
-        Spacer(Modifier.height(14.dp))
-        Text(game.title, style = titleStyle(46), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(22.dp))
+        Text("[ ${game.system.short} ] · ${game.system.name.uppercase()}", style = monoStyle(11), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(10.dp))
+        Text(game.title, style = titleStyle(44), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(16.dp))
 
         Row(Modifier.fillMaxWidth().hairlines()) {
-            Spec("Formato", game.ext.uppercase())
-            Spec("Emulador", emu.substringAfter("· "))
-            Spec("Tiempo jugado", playtime(data.store.playtime(game.path)))
+            Spec("Jugado", playtime(data.store.playtime(game.path)))
             Spec("Última vez", ago(data.store.lastPlayed(game.path)))
+            Spec("Emulador", emu.substringAfter("· "))
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
 
         Row {
             ActionButton("A", "Jugar", filled = true)
             Spacer(Modifier.width(10.dp))
             ActionButton("X", if (fav) "En favoritos" else "Favorito", filled = fav)
         }
-        Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height(18.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("‹ L1", style = monoStyle(11))
@@ -444,10 +440,10 @@ private fun RowScope.Details(data: ArcadeData, filter: Filter?, list: List<Game>
 
 @Composable
 private fun RowScope.Spec(label: String, value: String) {
-    Column(Modifier.weight(1f).padding(vertical = 14.dp).padding(end = 12.dp)) {
+    Column(Modifier.weight(1f).padding(vertical = 12.dp).padding(end = 12.dp)) {
         Text(label.uppercase(), style = monoStyle(10))
-        Spacer(Modifier.height(8.dp))
-        Text(value, style = bodyStyle(15), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(4.dp))
+        Text(value, style = bodyStyle(14), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -458,12 +454,12 @@ private fun ActionButton(key: String, label: String, filled: Boolean) {
         Modifier
             .background(if (filled) K.fg else Color.Transparent)
             .border(1.dp, K.fg)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("[$key]", style = monoStyle(11, if (filled) K.bg.copy(alpha = 0.6f) else K.dim))
+        Text("[$key]", style = monoStyle(10, if (filled) K.bg.copy(alpha = 0.6f) else K.dim))
         Spacer(Modifier.width(10.dp))
-        Text(label.uppercase(), style = monoStyle(12, fg))
+        Text(label.uppercase(), style = monoStyle(11, fg))
     }
 }
 
@@ -473,11 +469,11 @@ private fun GameRow(i: Int, g: Game, selected: Boolean) {
     val dim = if (selected) K.bg.copy(alpha = 0.6f) else K.dim
     Column {
         Row(
-            Modifier.fillMaxWidth().height(38.dp).background(if (selected) K.fg else Color.Transparent).padding(horizontal = 12.dp),
+            Modifier.fillMaxWidth().height(46.dp).background(if (selected) K.fg else Color.Transparent).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("%02d".format(i + 1), style = monoStyle(10, dim), modifier = Modifier.width(36.dp))
-            Text(g.title, style = bodyStyle(16, fg), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text("%02d".format(i + 1), style = monoStyle(10, dim), modifier = Modifier.width(48.dp))
+            Text(g.title, style = bodyStyle(15, fg), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Text(g.system.short, style = monoStyle(10, dim))
         }
         Hairline()
@@ -517,7 +513,7 @@ private fun AppTile(a: AppEntry, selected: Boolean) {
     Column(
         Modifier
             .fillMaxWidth()
-            .height(124.dp)
+            .height(150.dp)
             .background(if (selected) K.fg else Color.Transparent)
             .border(1.dp, if (selected) K.fg else K.line)
             .padding(14.dp),
@@ -527,7 +523,7 @@ private fun AppTile(a: AppEntry, selected: Boolean) {
             Text("SYS", style = monoStyle(10, if (selected) K.bg else K.dim))
         }
         Spacer(Modifier.weight(1f))
-        Text(a.label, style = bodyStyle(13, if (selected) K.bg else K.fg), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(a.label, style = bodyStyle(12, if (selected) K.bg else K.fg), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -540,10 +536,10 @@ private fun Notice(kicker: String, title: String, accent: String, body: String) 
     Column(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 48.dp), verticalArrangement = Arrangement.Bottom) {
         Text(kicker, style = monoStyle(11))
         Spacer(Modifier.height(20.dp))
-        Text(buildAnnotatedString { append("$title "); withStyle(serifSpan()) { append(accent) } }, style = titleStyle(84))
+        Text(buildAnnotatedString { append("$title "); withStyle(serifSpan()) { append(accent) } }, style = titleStyle(76))
         if (body.isNotEmpty()) {
             Spacer(Modifier.height(24.dp))
-            Text(body, style = bodyStyle(17, K.dim).copy(lineHeight = 26.sp), modifier = Modifier.widthIn(max = 760.dp))
+            Text(body, style = bodyStyle(16, K.dim), modifier = Modifier.widthIn(max = 1000.dp))
         }
     }
 }

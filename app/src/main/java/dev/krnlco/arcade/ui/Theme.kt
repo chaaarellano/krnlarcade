@@ -38,15 +38,29 @@ val Geist = FontFamily(geist(400), geist(500), geist(600))
 val GeistMono = FontFamily(mono(400), mono(500))
 val Serif = FontFamily(Font(R.font.instrument_serif_italic, FontWeight.Normal, FontStyle.Italic))
 
-/** Etiqueta mono: 11–12 px, MAYÚSCULAS, tracking .72 px. */
+// La maqueta está pensada a tamaño de monitor. En la pantalla de 5.5" del RP5 el texto chico
+// necesita crecer mucho más que el grande, así que cada estilo tiene su propio factor.
+// EDITA estos números si algo se ve chico o grande en la consola.
+const val MONO_SCALE = 1.8f    // etiquetas: 11 px de maqueta → ~20
+const val BODY_SCALE = 1.55f   // texto normal: 15 → ~23
+const val TITLE_SCALE = 1.2f   // títulos medianos (los gigantes de 100+ se quedan igual)
+
+/** Etiqueta mono: MAYÚSCULAS, tracking .72 px. `size` en px de la maqueta. */
 fun monoStyle(size: Int = 11, color: Color = K.dim) =
-    TextStyle(fontFamily = GeistMono, fontWeight = FontWeight(400), fontSize = size.sp, letterSpacing = 0.72.sp, color = color)
+    TextStyle(fontFamily = GeistMono, fontWeight = FontWeight(400), fontSize = (size * MONO_SCALE).sp, letterSpacing = 0.72.sp, color = color)
 
-fun titleStyle(size: Int, color: Color = K.fg) =
-    TextStyle(
-        fontFamily = Geist, fontWeight = FontWeight(500), fontSize = size.sp,
-        letterSpacing = (-size * 0.045).sp, lineHeight = (size * 0.95).sp, color = color,
+fun titleStyle(size: Int, color: Color = K.fg): TextStyle {
+    val px = if (size >= 100) size.toFloat() else size * TITLE_SCALE
+    return TextStyle(
+        fontFamily = Geist, fontWeight = FontWeight(500), fontSize = px.sp,
+        letterSpacing = (-px * 0.045f).sp, lineHeight = (px * 0.98f).sp, color = color,
     )
+}
 
-fun bodyStyle(size: Int = 15, color: Color = K.fg) =
-    TextStyle(fontFamily = Geist, fontWeight = FontWeight(400), fontSize = size.sp, letterSpacing = (-0.01 * size).sp, color = color)
+fun bodyStyle(size: Int = 15, color: Color = K.fg): TextStyle {
+    val px = size * BODY_SCALE
+    return TextStyle(
+        fontFamily = Geist, fontWeight = FontWeight(400), fontSize = px.sp,
+        letterSpacing = (-0.01f * px).sp, lineHeight = (px * 1.4f).sp, color = color,
+    )
+}
