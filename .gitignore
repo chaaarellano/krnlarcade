@@ -23,3 +23,6 @@ roms/
 *.iso
 *.chd
 *.srm
+
+# Llave de pruebas pública (ver app/build.gradle.kts)
+!app/debug.keystore

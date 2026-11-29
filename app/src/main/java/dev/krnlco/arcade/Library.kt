@@ -1,0 +1,95 @@
+package dev.krnlco.arcade
+
+import android.content.Context
+import android.os.Environment
+import android.os.storage.StorageManager
+import java.io.File
+
+data class Game(
+    val path: String,
+    val title: String,
+    val file: String,
+    val ext: String,
+    val system: GameSystem,
+)
+
+/** Busca juegos en ROMs/<sistema>/ de la memoria interna y de cada microSD. */
+object Scanner {
+
+    fun romRoots(ctx: Context): List<File> {
+        val sm = ctx.getSystemService(StorageManager::class.java)
+        val volumes = sm.storageVolumes.mapNotNull { it.directory } + Environment.getExternalStorageDirectory()
+        return volumes.distinctBy { it.absolutePath }.flatMap { base ->
+            base.listFiles()?.filter { it.isDirectory && it.name.equals("roms", ignoreCase = true) }.orEmpty()
+        }
+    }
+
+    fun scan(ctx: Context): List<Game> {
+        val games = mutableListOf<Game>()
+        for (root in romRoots(ctx)) {
+            val dirs = root.listFiles()?.filter { it.isDirectory }.orEmpty()
+            for (dir in dirs) {
+                val sys = SYSTEMS.firstOrNull { s -> s.folders.any { it.equals(dir.name, ignoreCase = true) } } ?: continue
+                walk(dir, sys, 0, games)
+            }
+        }
+        return games.distinctBy { it.path }.sortedBy { it.title.lowercase() }
+    }
+
+    private fun walk(dir: File, sys: GameSystem, depth: Int, out: MutableList<Game>) {
+        val files = dir.listFiles()?.filter { !it.name.startsWith(".") }.orEmpty()
+        val names = files.map { it.name.lowercase() }
+        val hasM3u = names.any { it.endsWith(".m3u") }
+        val hasCue = names.any { it.endsWith(".cue") || it.endsWith(".gdi") }
+        for (f in files) {
+            if (f.isDirectory) {
+                if (depth < 2 && f.name.lowercase() !in SKIP_DIRS) walk(f, sys, depth + 1, out)
+                continue
+            }
+            val ext = f.extension.lowercase()
+            if (ext !in sys.exts) continue
+            // Juegos de varios discos: si hay .m3u se muestra solo esa lista; si hay .cue, se ocultan sus .bin.
+            if (hasM3u && ext in setOf("cue", "chd", "iso", "bin", "img")) continue
+            if (hasCue && ext in setOf("bin", "img") && sys.id in setOf("psx", "pce", "dc")) continue
+            out += Game(f.absolutePath, cleanTitle(f.nameWithoutExtension), f.name, ext, sys)
+        }
+    }
+
+    private val SKIP_DIRS = setOf("media", "images", "covers", "bios", "saves", "states", "manuals", "videos")
+
+    /** "Mi Juego (USA) [!]" → "Mi Juego" */
+    fun cleanTitle(name: String): String =
+        name.replace(Regex("""\s*[(\[][^)\]]*[)\]]"""), "")
+            .replace('_', ' ')
+            .trim()
+            .ifEmpty { name }
+}
+
+/** Favoritos, tiempo jugado y última vez, guardados en el dispositivo. */
+class Store(ctx: Context) {
+    private val p = ctx.getSharedPreferences("krnl", Context.MODE_PRIVATE)
+
+    fun favorites(): Set<String> = p.getStringSet("fav", emptySet())!!.toSet()
+
+    fun toggleFavorite(path: String) {
+        val s = favorites().toMutableSet()
+        if (!s.add(path)) s.remove(path)
+        p.edit().putStringSet("fav", s).apply()
+    }
+
+    fun playtime(path: String): Long = p.getLong("t:$path", 0)
+    fun lastPlayed(path: String): Long = p.getLong("l:$path", 0)
+
+    /** Se llama justo antes de abrir el emulador. */
+    fun begin(path: String) {
+        val now = System.currentTimeMillis()
+        p.edit().putString("pend", path).putLong("pendAt", now).putLong("l:$path", now).apply()
+    }
+
+    /** Se llama cuando el launcher vuelve al frente: cierra la sesión de juego y suma el tiempo. */
+    fun finishPending() {
+        val path = p.getString("pend", null) ?: return
+        val elapsed = (System.currentTimeMillis() - p.getLong("pendAt", 0)).coerceIn(0, 12 * 3_600_000L)
+        p.edit().putLong("t:$path", playtime(path) + elapsed).remove("pend").remove("pendAt").apply()
+    }
+}

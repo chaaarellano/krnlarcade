@@ -1,0 +1,68 @@
+package dev.krnlco.arcade
+
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Environment
+import android.provider.Settings
+
+/** Abre juegos en el emulador que corresponda. */
+object Launcher {
+
+    private val RETROARCH = listOf("com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32")
+
+    fun isInstalled(ctx: Context, pkg: String): Boolean = try {
+        ctx.packageManager.getPackageInfo(pkg, 0); true
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
+
+    private fun retroArch(ctx: Context): String? = RETROARCH.firstOrNull { isInstalled(ctx, it) }
+
+    /** El emulador que se usaría para este sistema, o null si no hay ninguno instalado. */
+    fun pick(ctx: Context, sys: GameSystem): Emulator? = sys.emulators.firstOrNull {
+        when (it) {
+            is Standalone -> isInstalled(ctx, it.pkg)
+            is RetroArchCore -> retroArch(ctx) != null
+        }
+    }
+
+    /** Devuelve null si abrió el juego, o un mensaje para mostrar si no pudo. */
+    fun launch(ctx: Context, game: Game): String? {
+        val emu = pick(ctx, game.system)
+            ?: return "Instala ${game.system.emulators.joinToString(" o ") { it.label.substringBefore(" ·") }} para jugar ${game.system.short}"
+        val intent = when (emu) {
+            is Standalone -> Intent(Intent.ACTION_MAIN).apply {
+                component = ComponentName(emu.pkg, emu.activity)
+                putExtra(emu.pathExtra, game.path)
+            }
+            is RetroArchCore -> {
+                val pkg = retroArch(ctx)!!
+                Intent(Intent.ACTION_MAIN).apply {
+                    component = ComponentName(pkg, "com.retroarch.browser.retroactivity.RetroActivityFuture")
+                    putExtra("ROM", game.path)
+                    putExtra("LIBRETRO", "/data/data/$pkg/cores/${emu.core}_libretro_android.so")
+                    putExtra("CONFIGFILE", "${Environment.getExternalStorageDirectory().absolutePath}/Android/data/$pkg/files/retroarch.cfg")
+                    putExtra("IME", Settings.Secure.getString(ctx.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD))
+                    putExtra("DATADIR", "/data/data/$pkg")
+                    putExtra("SDCARD", Environment.getExternalStorageDirectory().absolutePath)
+                }
+            }
+        }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        return try {
+            ctx.startActivity(intent); null
+        } catch (_: ActivityNotFoundException) {
+            "No se pudo abrir ${emu.label}"
+        } catch (_: SecurityException) {
+            "${emu.label} no permite que otra app lo abra"
+        }
+    }
+
+    fun openApp(ctx: Context, intent: Intent): String? = try {
+        ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); null
+    } catch (_: Exception) {
+        "No se pudo abrir"
+    }
+}
