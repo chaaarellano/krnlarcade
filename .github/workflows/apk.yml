@@ -16,9 +16,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Compilar APK
         run: ./gradlew assembleRelease --stacktrace
-      - name: Renombrar
-        run: cp app/build/outputs/apk/release/app-release.apk krnl-arcade.apk
+      - name: Renombrar con la versión
+        run: cp app/build/outputs/apk/release/app-release.apk krnl-arcade-0.1.${{ github.run_number }}.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: krnl-arcade-apk
-          path: krnl-arcade.apk
+          name: krnl-arcade-0.1.${{ github.run_number }}
+          path: krnl-arcade-*.apk

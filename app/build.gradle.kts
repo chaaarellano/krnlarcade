@@ -1,3 +1,5 @@
+val VERSION_BASE = "0.1"
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -12,8 +14,11 @@ android {
         applicationId = "dev.krnlco.arcade"
         minSdk = 33          // Retroid Pocket 5: Android 13
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // Cada build de GitHub Actions sube el número solo (GITHUB_RUN_NUMBER).
+        // Para un salto grande (0.2, 1.0…) cambia VERSION_BASE.
+        val build = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
+        versionCode = build + 1
+        versionName = "$VERSION_BASE.$build"
     }
 
     // Llave de PRUEBAS (pública a propósito, como cualquier debug.keystore de Android) para que
@@ -39,7 +44,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 }
 
 dependencies {

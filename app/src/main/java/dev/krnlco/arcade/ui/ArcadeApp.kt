@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import dev.krnlco.arcade.BuildConfig
 import dev.krnlco.arcade.Game
 import dev.krnlco.arcade.Launcher
 import dev.krnlco.arcade.SYSTEMS
@@ -299,6 +300,8 @@ private fun TopBar(tab: Int) {
             }
         }
         Spacer(Modifier.weight(1f))
+        Text("v${BuildConfig.VERSION_NAME}", style = monoStyle(10, K.fg.copy(alpha = 0.3f)))
+        Spacer(Modifier.width(20.dp))
         Text(status, style = monoStyle(11))
     }
     Hairline()
