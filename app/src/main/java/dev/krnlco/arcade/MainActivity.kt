@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
                 )
             },
             openIntent = { intent -> Launcher.openApp(this, intent) },
-            rescan = { rescan() },
+            rescan = { Thumbs.forgetMisses(this); rescan() },
         )
 
         setContent {
@@ -88,6 +88,8 @@ class MainActivity : ComponentActivity() {
             games = withContext(Dispatchers.IO) { Scanner.scan(this@MainActivity) }
             scanned = true
             revision++
+            // Portadas automáticas para los juegos que no tienen (se guardan en media/ y se vuelve a escanear).
+            Thumbs.fetchMissing(this@MainActivity, games) { rescan() }
         }
     }
 }

@@ -76,6 +76,7 @@ import androidx.core.graphics.drawable.toBitmap
 import dev.krnlco.arcade.BuildConfig
 import dev.krnlco.arcade.Cores
 import dev.krnlco.arcade.Downloads
+import dev.krnlco.arcade.Thumbs
 import dev.krnlco.arcade.Transfer
 import dev.krnlco.arcade.Game
 import dev.krnlco.arcade.Launcher
@@ -209,7 +210,7 @@ private fun Screen(data: ArcadeData, actions: ArcadeActions) {
                 Btn.RIGHT, Btn.R1 -> if (filters.isNotEmpty()) { filterIdx = (fi + 1) % filters.size; selPath = null }
                 Btn.A -> if (!data.hasPermission) msg = actions.requestPermission() else game?.let { msg = actions.launchGame(it) }
                 Btn.X -> game?.let { actions.toggleFavorite(it) }
-                Btn.SELECT -> { actions.rescan(); msg = "Buscando juegos…" }
+                Btn.SELECT -> { actions.rescan(); msg = "Buscando juegos y portadas…" }
                 Btn.START -> tab = T_APPS
                 else -> {}
             }
@@ -264,7 +265,7 @@ private fun Screen(data: ArcadeData, actions: ArcadeActions) {
             else -> listOf("A" to "Abrir", "B" to "Volver", "L2 R2" to "Sección")
         }
         val right = when (tab) {
-            T_LIB -> "${data.games.size} juegos"
+            T_LIB -> Thumbs.status ?: "${data.games.size} juegos"
             T_STORE -> "Homebrew Hub"
             T_DL -> "${Downloads.items.size} descargas"
             T_APPS -> "${apps.size} apps"

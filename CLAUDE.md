@@ -37,7 +37,7 @@ Barra superior: logo `krnl/arcade`, tabs, estado, batería. Pie: ayudas de boton
 ## Roadmap
 1. Limpiar Android del RP5 por ADB desde la Mac (`pm uninstall --user 0`, reversible) con Depuración USB activada. *(pendiente: falta la lista de paquetes del usuario)*
 2. ✅ Esqueleto: Biblioteca escaneando ROMs + lanzar emulador; launcher HOME; crea `ROMs/<sistema>/` sola.
-3. Arte y metadatos automáticos. *(parcial: la Tienda guarda la portada en `ROMs/<sistema>/media/`)*
+3. Arte y metadatos automáticos. ✅ Portadas: `Thumbs.kt` busca en libretro-thumbnails (GitHub) y guarda en `ROMs/<sistema>/media/`. Pendiente: año, género y descripción.
 4. Tienda: ✅ Homebrew Hub (GB/GBC/GBA/NES, solo `typetag=game` con licencia declarada) + Descargas. Pendiente: itch.io y sincronización de la colección desde la Mac.
 5. ✅ Ajustes de imagen (Original/Nítido/CRT) para RetroArch vía `CONFIGFILE` propio + shaders krnl. Apagado por defecto. Falta probarlo en el RP5.
 6. ✅ Tu colección: la consola recibe juegos por Wi-Fi (servidor local + PIN, página `assets/transfer.html`).
