@@ -37,6 +37,11 @@ object Transfer {
 
     private var server: Server? = null
 
+    /** Agrega una línea a la lista de "recibidos" (por ejemplo, el resultado de instalar una app). */
+    fun note(text: String) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post { received.add(0, Received(text, "APP")) }
+    }
+
     /** Devuelve null si arrancó, o un mensaje de error. */
     fun start(ctx: Context): String? {
         if (active) return null
@@ -123,6 +128,7 @@ object Transfer {
                 session.method == Method.GET && session.uri == "/api/systems" ->
                     newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", Transfer.systemsJson())
                 session.method == Method.PUT && session.uri == "/upload" -> upload(session)
+                session.method == Method.PUT && session.uri == "/install" -> install(session)
                 else -> err(Response.Status.NOT_FOUND, "No existe")
             }
         } catch (t: Throwable) {
@@ -130,6 +136,40 @@ object Transfer {
         }
 
         private fun page(): String = ctx.assets.open("transfer.html").bufferedReader().use { it.readText() }
+
+        /** Recibe un .apk y lo manda a instalar (actualización de krnl/arcade u otra app). */
+        private fun install(session: IHTTPSession): Response {
+            if (session.headers["x-krnl-pin"] != Transfer.pin) return err(Response.Status.FORBIDDEN, "PIN incorrecto")
+            val len = session.headers["content-length"]?.toLongOrNull() ?: return err(Response.Status.BAD_REQUEST, "Falta el tamaño")
+            if (len > 1024L * 1024 * 1024) return err(Response.Status.BAD_REQUEST, "El APK es demasiado grande")
+            val apk = File(ctx.cacheDir, "incoming.apk")
+            Transfer.current = session.parameters["name"]?.firstOrNull() ?: "app.apk"
+            Transfer.progress = 0f
+            try {
+                val input = session.inputStream
+                apk.outputStream().use { output ->
+                    val buf = ByteArray(256 * 1024)
+                    var left = len
+                    while (left > 0) {
+                        val n = input.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
+                        if (n < 0) throw java.io.IOException("Se cortó la conexión")
+                        output.write(buf, 0, n)
+                        left -= n
+                        Transfer.progress = 1f - left.toFloat() / len
+                    }
+                }
+            } finally {
+                Transfer.current = null
+            }
+            return try {
+                val msg = Installer.install(ctx, apk)
+                Transfer.note(msg)
+                json(Response.Status.OK, JSONObject().put("ok", true).put("message", msg))
+            } catch (e: java.io.IOException) {
+                apk.delete()
+                err(Response.Status.BAD_REQUEST, e.message ?: "No se pudo instalar")
+            }
+        }
 
         private fun upload(session: IHTTPSession): Response {
             if (session.headers["x-krnl-pin"] != Transfer.pin) return err(Response.Status.FORBIDDEN, "PIN incorrecto")
@@ -177,6 +217,11 @@ object Transfer {
                 throw t
             } finally {
                 Transfer.current = null
+            }
+            // Algunas BIOS de PS2 traen la principal como .ROM0; AetherSX2/NetherSX2 solo reconocen .bin.
+            if (bios != null && ext == "rom0") {
+                val bin = File(dir, out.nameWithoutExtension + ".bin")
+                if (!bin.exists()) runCatching { out.copyTo(bin) }
             }
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 Transfer.received.add(0, Received(name, label))

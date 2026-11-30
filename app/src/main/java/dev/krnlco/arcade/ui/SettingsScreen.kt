@@ -42,6 +42,7 @@ import dev.krnlco.arcade.Game
 import dev.krnlco.arcade.GameSystem
 import dev.krnlco.arcade.ImageProfiles
 import dev.krnlco.arcade.Launcher
+import dev.krnlco.arcade.Lock
 import dev.krnlco.arcade.Profile
 import dev.krnlco.arcade.RetroArchCore
 import dev.krnlco.arcade.SYSTEMS
@@ -51,9 +52,11 @@ import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
 
-private val SECTIONS = listOf("Imagen", "Emuladores", "Almacenamiento", "Acerca de")
+private val SECTIONS = listOf("Imagen", "Emuladores", "Sistema", "Almacenamiento", "Acerca de")
 private const val S_ENGINE = 1
-internal const val S_ABOUT = 3
+internal const val S_SYSTEM = 2
+private const val S_STORAGE = 3
+internal const val S_ABOUT = 4
 
 /**
  * Enlace de "regálame un café" (Ko-fi, Buy Me a Coffee, GitHub Sponsors…).
@@ -95,6 +98,22 @@ internal fun onSettingsBtn(b: Btn, m: SettingsModel, ctx: Context, goBack: () ->
                 Cores.setEnabled(ctx, !Cores.enabled(ctx)); m.rev++
                 return if (Cores.enabled(ctx)) "Los juegos abren con el motor krnl" else "Los juegos abren con RetroArch y compañía"
             }
+            else -> return null
+        }
+    }
+    if (m.section == S_SYSTEM) {
+        when (b) {
+            Btn.A -> {
+                if (Lock.enabled(ctx)) { Lock.setEnabled(ctx, false); m.rev++; return "Pantalla de bloqueo krnl apagada" }
+                Lock.setEnabled(ctx, true); m.rev++
+                if (!Lock.canShow(ctx)) {
+                    Launcher.openApp(ctx, android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${ctx.packageName}")))
+                    return "Activa \"Mostrar sobre otras apps\" y regresa"
+                }
+                return "Pantalla de bloqueo krnl activa"
+            }
+            Btn.X -> return Launcher.openApp(ctx, android.content.Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS))
+                ?: "Pon el bloqueo de pantalla en \"Ninguno\" o \"Deslizar\""
             else -> return null
         }
     }
@@ -148,7 +167,8 @@ internal fun SettingsScreen(m: SettingsModel, games: List<Game>) {
             when (m.section) {
                 0 -> ImageSection(m)
                 S_ENGINE -> EngineSection(m)
-                2 -> StorageSection(games)
+                S_SYSTEM -> SystemSection(m)
+                S_STORAGE -> StorageSection(games)
                 else -> AboutSection()
             }
         }
@@ -294,6 +314,33 @@ private fun EngineSection(m: SettingsModel) {
                     Cell(status, 1.2f, if (status == "Instalado") K.fg else K.dim)
                 }
                 check(rev >= 0) // redibuja la fila cuando cambia una instalación
+            }
+        }
+    }
+}
+
+@Composable
+private fun SystemSection(m: SettingsModel) {
+    val ctx = LocalContext.current
+    check(m.rev >= 0) // redibuja al cambiar un ajuste
+    val on = Lock.enabled(ctx)
+    val perm = Lock.canShow(ctx)
+    Column(Modifier.fillMaxSize()) {
+        Text(accentTitle("Tu", "sistema."), style = titleStyle(40))
+        Spacer(Modifier.height(18.dp))
+        listOf(
+            "Pantalla de bloqueo" to when {
+                on && perm -> "krnl · activa. Al prender la pantalla sale la de krnl; A para entrar."
+                on -> "Falta el permiso \"Mostrar sobre otras apps\". Presiona A para darlo."
+                else -> "Apagada: se usa la de Android. Presiona A para usar la de krnl."
+            },
+            "Bloqueo de Android" to "Para que no salga después de la de krnl, ponlo en \"Ninguno\" o \"Deslizar\" (X abre esos ajustes).",
+            "Actualizar" to "Sin cables: en Descargas presiona X, abre la dirección en tu computadora y arrastra el .apk nuevo. La consola te pide confirmar.",
+            "Versión" to "krnl/arcade ${BuildConfig.VERSION_NAME}",
+        ).forEach { (k, v) ->
+            Row(Modifier.fillMaxWidth().edges(bottom = true).padding(vertical = 12.dp)) {
+                Text(k.uppercase(), style = monoStyle(10), modifier = Modifier.width(230.dp))
+                Text(v, style = bodyStyle(13, if (k == "Pantalla de bloqueo" && on && perm) K.fg else K.dim), modifier = Modifier.weight(1f))
             }
         }
     }

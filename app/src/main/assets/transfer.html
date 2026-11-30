@@ -47,7 +47,7 @@ footer{padding:22px clamp(16px,4vw,48px);border-top:1px solid var(--l);display:f
 </header>
 <main>
   <h1>Pasa tus juegos, <span class="serif">sin cables.</span></h1>
-  <p class="lead">Escribe el PIN que aparece en la consola y arrastra tus archivos. Cada juego se guarda solo en la carpeta de su consola. ¿BIOS? Elige "BIOS" en el menú del archivo. Solo tus propias copias u homebrew.</p>
+  <p class="lead">Escribe el PIN que aparece en la consola y arrastra tus archivos. Cada juego se guarda solo en la carpeta de su consola. ¿BIOS? Elige "BIOS" en el menú del archivo. ¿Una versión nueva de krnl/arcade u otra app? Arrastra el .apk y confirma en la consola. Solo tus propias copias u homebrew.</p>
 
   <div class="pin">
     <span class="mono dim">PIN</span>
@@ -97,16 +97,27 @@ function add(files) {
     const sel = document.createElement('select');
     const status = document.createElement('div'); status.className = 'status mono dim';
     const bar = document.createElement('div'); bar.className = 'bar'; const fill = document.createElement('i'); bar.append(fill);
+    // Apps (.apk): actualización de krnl/arcade u otra app; la consola pide confirmar.
+    if (ext === 'apk') {
+      sel.disabled = true; sel.append(new Option('Instalar en la consola', 'apk'));
+      status.textContent = 'listo';
+      row.append(name, sel, status, bar);
+      $('#list').append(row);
+      queue.push({ file: f, sel, status, fill, done: false, apk: true });
+      continue;
+    }
+    // ¿Parece BIOS? (nombre con "BIOS" o "SCPH"): PS2 pesa ~4 MB, PS1 ~512 KB. Se propone esa opción.
+    const biosGuess = /bios|scph/i.test(f.name) && f.size <= 64 * 1048576 ? (f.size > 2 * 1048576 ? 'bios-ps2' : 'bios') : null;
     // Juegos: la consola que corresponda. BIOS: siempre disponible al final (archivos de tu propia consola).
-    if (!opts.length || !GUESS[ext]) sel.append(new Option(opts.length ? 'Elige consola…' : 'Elige: ¿es una BIOS?', ''));
+    if (!biosGuess && (!opts.length || !GUESS[ext])) sel.append(new Option(opts.length ? 'Elige consola…' : 'Elige: ¿es una BIOS?', ''));
     if (opts.length) {
       const g = document.createElement('optgroup'); g.label = 'Juego';
-      for (const s of opts) g.append(new Option(s.short + ' · ' + s.name, s.id, false, GUESS[ext] === s.id));
+      for (const s of opts) g.append(new Option(s.short + ' · ' + s.name, s.id, false, !biosGuess && GUESS[ext] === s.id));
       sel.append(g);
     }
     if (BIOS.length) {
       const g = document.createElement('optgroup'); g.label = 'BIOS';
-      for (const b of BIOS) g.append(new Option(b.label, b.id));
+      for (const b of BIOS) g.append(new Option(b.label, b.id, false, biosGuess === b.id));
       sel.append(g);
     }
     status.textContent = 'listo';
@@ -130,12 +141,14 @@ function refresh() {
 function upload(q) {
   return new Promise(resolve => {
     const x = new XMLHttpRequest();
-    x.open('PUT', '/upload?name=' + encodeURIComponent(q.file.name) + '&system=' + encodeURIComponent(q.sel.value));
+    x.open('PUT', q.apk
+      ? '/install?name=' + encodeURIComponent(q.file.name)
+      : '/upload?name=' + encodeURIComponent(q.file.name) + '&system=' + encodeURIComponent(q.sel.value));
     x.setRequestHeader('X-Krnl-Pin', $('#pin').value);
     x.upload.onprogress = e => { if (e.lengthComputable) { q.fill.style.width = (100 * e.loaded / e.total) + '%'; q.status.textContent = Math.floor(100 * e.loaded / e.total) + '%'; } };
     x.onload = () => {
       let r = {}; try { r = JSON.parse(x.responseText); } catch (_) {}
-      if (x.status === 200 && r.ok) { q.done = true; q.status.textContent = 'en la consola ✓'; q.status.className = 'status mono ok'; q.sel.disabled = true; q.fill.style.width = '100%'; }
+      if (x.status === 200 && r.ok) { q.done = true; q.status.textContent = q.apk ? 'confirma en la consola' : 'en la consola ✓'; q.status.className = 'status mono ok'; q.sel.disabled = true; q.fill.style.width = '100%'; }
       else { q.status.textContent = r.error || ('error ' + x.status); q.status.className = 'status mono err'; }
       resolve(x.status === 403);
     };

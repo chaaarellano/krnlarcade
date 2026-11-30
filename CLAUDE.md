@@ -42,7 +42,9 @@ Barra superior: logo `krnl/arcade`, tabs, estado, batería. Pie: ayudas de boton
 5. ✅ Ajustes de imagen (Original/Nítido/CRT) para RetroArch vía `CONFIGFILE` propio + shaders krnl. Apagado por defecto. Falta probarlo en el RP5.
 6. ✅ Tu colección: la consola recibe juegos por Wi-Fi (servidor local + PIN, página `assets/transfer.html`).
 7. 🚧 Motor krnl: LibretroDroid 0.14.0 (GPL-3.0) corre los núcleos dentro de la app (`GameActivity`, menú `GameMenuActivity`). Núcleos de buildbot.libretro.com en `filesDir/cores`, instalación inicial automática. PS2/GC/PSP/DC siguen externos. Falta probar en el RP5.
-8. Empaquetar APK firmado → GitHub Releases (+ Obtainium) y después itch.io.
+8. ✅ Actualizar por Wi-Fi: la página acepta `.apk` (krnl/arcade u otras apps) → `Installer.kt` (PackageInstaller, Android pide confirmar).
+9. ✅ Pantalla de bloqueo krnl (`Lock.kt`): servicio que escucha SCREEN_OFF y abre `LockActivity` encima del bloqueo; requiere "Mostrar sobre otras apps". Apagada por defecto (Ajustes → Sistema).
+10. Empaquetar APK firmado → GitHub Releases (+ Obtainium) y después itch.io.
 
 ## Licencia
 krnl/arcade es GPL-3.0 (por LibretroDroid). Si se distribuye, el código debe publicarse. Donaciones: `DONATE_URL` en `ui/SettingsScreen.kt`.

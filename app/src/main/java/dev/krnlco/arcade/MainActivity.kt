@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         store.finishPending()
         hasPermission = Environment.isExternalStorageManager()
+        Lock.sync(this) // arranca/detiene la pantalla de bloqueo krnl según el ajuste y el permiso
         revision++
         if (hasPermission) rescan()
     }

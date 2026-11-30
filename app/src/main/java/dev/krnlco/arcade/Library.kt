@@ -87,6 +87,8 @@ object Scanner {
             }
             val ext = f.extension.lowercase()
             if (ext !in sys.exts) continue
+            // Archivos de BIOS que alguien dejó entre los juegos: no son juegos.
+            if (BIOS_NAME.containsMatchIn(f.name)) continue
             // Juegos de varios discos: si hay .m3u se muestra solo esa lista; si hay .cue, se ocultan sus .bin.
             if (hasM3u && ext in setOf("cue", "chd", "iso", "bin", "img")) continue
             if (hasCue && ext in setOf("bin", "img") && sys.id in setOf("psx", "pce", "dc")) continue
@@ -94,6 +96,8 @@ object Scanner {
             out += Game(f.absolutePath, cleanTitle(f.nameWithoutExtension), f.name, ext, sys, art?.absolutePath)
         }
     }
+
+    private val BIOS_NAME = Regex("""bios|^scph""", RegexOption.IGNORE_CASE)
 
     private val SKIP_DIRS = setOf("media", "images", "covers", "bios", "saves", "states", "manuals", "videos")
 

@@ -257,6 +257,7 @@ private fun Screen(data: ArcadeData, actions: ArcadeActions) {
             T_DL -> listOf("X" to if (Transfer.active) "Dejar de recibir" else "Recibir por Wi-Fi", "Y" to "Reintentar", "B" to "Volver")
             T_SETTINGS -> when {
                 settings.section == 1 -> listOf("A" to "Instalar", "Y" to if (Cores.enabled(ctx)) "Usar RetroArch" else "Usar motor krnl", "L1 R1" to "Apartado", "B" to "Volver")
+                settings.section == S_SYSTEM -> listOf("A" to "Bloqueo krnl", "X" to "Bloqueo Android", "L1 R1" to "Apartado", "B" to "Volver")
                 settings.section == S_ABOUT && DONATE_URL.isNotEmpty() -> listOf("A" to "Apoyar", "L1 R1" to "Apartado", "B" to "Volver")
                 settings.section != 0 -> listOf("L1 R1" to "Apartado", "B" to "Volver")
                 settings.zone == 0 -> listOf("A" to "Activar", "Y" to "Apagar", "L1 R1" to "Apartado", "B" to "Volver")
