@@ -130,7 +130,7 @@ private fun CollectionPanel() {
     Transfer.received.take(4).forEach { r ->
         Row(Modifier.fillMaxWidth().edges(bottom = true).padding(vertical = 6.dp)) {
             Text(r.name, style = bodyStyle(12), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text("${r.system.short} ✓", style = monoStyle(9, K.fg))
+            Text("${r.label} ✓", style = monoStyle(9, K.fg))
         }
     }
 }

@@ -47,7 +47,7 @@ footer{padding:22px clamp(16px,4vw,48px);border-top:1px solid var(--l);display:f
 </header>
 <main>
   <h1>Pasa tus juegos, <span class="serif">sin cables.</span></h1>
-  <p class="lead">Escribe el PIN que aparece en la consola y arrastra tus archivos. Cada juego se guarda solo en la carpeta de su consola. Solo tus propias copias u homebrew.</p>
+  <p class="lead">Escribe el PIN que aparece en la consola y arrastra tus archivos. Cada juego se guarda solo en la carpeta de su consola. ¿BIOS? Elige "BIOS" en el menú del archivo. Solo tus propias copias u homebrew.</p>
 
   <div class="pin">
     <span class="mono dim">PIN</span>
@@ -70,7 +70,7 @@ footer{padding:22px clamp(16px,4vw,48px);border-top:1px solid var(--l);display:f
 
 <script>
 const $ = s => document.querySelector(s);
-let SYS = [], GUESS = {}, queue = [], sending = false;
+let SYS = [], GUESS = {}, BIOS = [], queue = [], sending = false;
 
 try { $('#pin').value = localStorage.krnlPin || ''; } catch (_) {}
 $('#pin').addEventListener('input', e => {
@@ -79,7 +79,7 @@ $('#pin').addEventListener('input', e => {
   refresh();
 });
 
-fetch('/api/systems').then(r => r.json()).then(d => { SYS = d.systems; GUESS = d.guess; });
+fetch('/api/systems').then(r => r.json()).then(d => { SYS = d.systems; GUESS = d.guess; BIOS = d.bios || []; });
 
 const extOf = n => (n.split('.').pop() || '').toLowerCase();
 const CART = ['zip', '7z'];
@@ -97,18 +97,23 @@ function add(files) {
     const sel = document.createElement('select');
     const status = document.createElement('div'); status.className = 'status mono dim';
     const bar = document.createElement('div'); bar.className = 'bar'; const fill = document.createElement('i'); bar.append(fill);
-    if (!opts.length) {
-      sel.disabled = true; sel.append(new Option('No es un juego', ''));
-      status.textContent = 'se omite';
-    } else {
-      if (!GUESS[ext]) sel.append(new Option('Elige consola…', ''));
-      for (const s of opts) sel.append(new Option(s.short + ' · ' + s.name, s.id, false, GUESS[ext] === s.id));
-      status.textContent = 'listo';
+    // Juegos: la consola que corresponda. BIOS: siempre disponible al final (archivos de tu propia consola).
+    if (!opts.length || !GUESS[ext]) sel.append(new Option(opts.length ? 'Elige consola…' : 'Elige: ¿es una BIOS?', ''));
+    if (opts.length) {
+      const g = document.createElement('optgroup'); g.label = 'Juego';
+      for (const s of opts) g.append(new Option(s.short + ' · ' + s.name, s.id, false, GUESS[ext] === s.id));
+      sel.append(g);
     }
+    if (BIOS.length) {
+      const g = document.createElement('optgroup'); g.label = 'BIOS';
+      for (const b of BIOS) g.append(new Option(b.label, b.id));
+      sel.append(g);
+    }
+    status.textContent = 'listo';
     sel.addEventListener('change', refresh);
     row.append(name, sel, status, bar);
     $('#list').append(row);
-    queue.push({ file: f, sel, status, fill, done: !opts.length });
+    queue.push({ file: f, sel, status, fill, done: false });
   }
   refresh();
 }

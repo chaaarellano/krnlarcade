@@ -19,7 +19,7 @@ import kotlin.random.Random
  * que sale en la consola y se arrastran los archivos. Cada uno cae en ROMs/<sistema>/.
  */
 object Transfer {
-    data class Received(val name: String, val system: GameSystem)
+    data class Received(val name: String, val label: String)
 
     var active by mutableStateOf(false)
         private set
@@ -86,6 +86,15 @@ object Transfer {
         return options.firstOrNull { it.id == PREFERRED[ext] } ?: options.singleOrNull() ?: options.firstOrNull()
     }
 
+    /**
+     * Destinos de BIOS (archivos del sistema de cada consola, sacados de tu propia consola).
+     * PS2 va aparte porque NetherSX2 pide elegir su carpeta; el motor krnl lee ROMs/bios/.
+     */
+    private val BIOS = linkedMapOf(
+        "bios-ps2" to ("BIOS · PS2 (NetherSX2)" to "ps2"),
+        "bios" to ("BIOS · PS1, GBA, DS y otras" to ""),
+    )
+
     private fun systemsJson(): String {
         val systems = JSONArray()
         SYSTEMS.forEach { s ->
@@ -93,7 +102,9 @@ object Transfer {
         }
         val guesses = JSONObject()
         SYSTEMS.flatMap { it.exts }.toSet().forEach { e -> guess(e)?.let { guesses.put(e, it.id) } }
-        return JSONObject().put("systems", systems).put("guess", guesses).toString()
+        val bios = JSONArray()
+        BIOS.forEach { (id, v) -> bios.put(JSONObject().put("id", id).put("label", v.first)) }
+        return JSONObject().put("systems", systems).put("guess", guesses).put("bios", bios).toString()
     }
 
     /* ---------- servidor ---------- */
@@ -128,11 +139,17 @@ object Transfer {
             if (name.isEmpty() || name.startsWith(".")) return err(Response.Status.BAD_REQUEST, "Nombre de archivo inválido")
             val ext = name.substringAfterLast('.', "").lowercase()
             val sysId = session.parameters["system"]?.firstOrNull()
+            val bios = BIOS[sysId]
             val sys = SYSTEMS.firstOrNull { it.id == sysId && it in systemsFor(ext) }
-                ?: return err(Response.Status.BAD_REQUEST, "Elige la consola de $name")
+            if (bios == null && sys == null) return err(Response.Status.BAD_REQUEST, "Elige la consola de $name")
             val len = session.headers["content-length"]?.toLongOrNull() ?: return err(Response.Status.BAD_REQUEST, "Falta el tamaño")
+            if (bios != null && len > 64L * 1024 * 1024) return err(Response.Status.BAD_REQUEST, "$name es muy grande para ser una BIOS")
 
-            val dir = Scanner.systemDir(ctx, sys)
+            val dir = if (bios != null) {
+                val root = Scanner.ensureFolders(ctx) ?: return err(Response.Status.INTERNAL_ERROR, "No se pudo crear la carpeta ROMs")
+                File(root, "bios/" + bios.second).apply { mkdirs() }
+            } else Scanner.systemDir(ctx, sys!!)
+            val label = bios?.first?.substringBefore(" (") ?: sys!!.short
             if (dir.usableSpace in 0 until len) return err(Response.Status.BAD_REQUEST, "No hay espacio en la memoria")
             val out = File(dir, name)
             if (!out.canonicalPath.startsWith(dir.canonicalPath + File.separator)) return err(Response.Status.BAD_REQUEST, "Nombre de archivo inválido")
@@ -162,10 +179,11 @@ object Transfer {
                 Transfer.current = null
             }
             android.os.Handler(android.os.Looper.getMainLooper()).post {
-                Transfer.received.add(0, Received(name, sys))
+                Transfer.received.add(0, Received(name, label))
                 Transfer.onReceived?.invoke()
             }
-            return json(Response.Status.OK, JSONObject().put("ok", true).put("path", "ROMs/${dir.name}/$name"))
+            val shown = dir.absolutePath.substringAfter("/ROMs/", dir.name)
+            return json(Response.Status.OK, JSONObject().put("ok", true).put("path", "ROMs/$shown/$name"))
         }
     }
 }
