@@ -43,8 +43,9 @@ jobs:
         run: cp app/build/outputs/apk/release/app-release.apk krnl-arcade.apk
       - name: ¿Quién firmó el APK?
         run: |
-          keytool -printcert -jarfile krnl-arcade.apk | grep -E "Owner|SHA256:" | head -2
-          if keytool -printcert -jarfile krnl-arcade.apk | grep -q "CN=Android Debug"; then
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$SIGNER" verify --print-certs krnl-arcade.apk | grep -E "DN:|SHA-256" | head -2
+          if "$SIGNER" verify --print-certs krnl-arcade.apk | grep -q "CN=Android Debug"; then
             echo "::warning::Firmado con la llave de PRUEBAS (faltan los secretos KRNL_*)"
           fi
       - uses: softprops/action-gh-release@v2
