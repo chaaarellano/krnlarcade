@@ -98,7 +98,8 @@ function add(files) {
     const status = document.createElement('div'); status.className = 'status mono dim';
     const bar = document.createElement('div'); bar.className = 'bar'; const fill = document.createElement('i'); bar.append(fill);
     // Apps (.apk): actualización de krnl/arcade u otra app; la consola pide confirmar.
-    if (ext === 'apk') {
+    // También "krnl-arcade.apk2" o "(1).apk": la Mac renombra descargas repetidas.
+    if (/^apk\d*$/.test(ext)) {
       sel.disabled = true; sel.append(new Option('Instalar en la consola', 'apk'));
       status.textContent = 'listo';
       row.append(name, sel, status, bar);
