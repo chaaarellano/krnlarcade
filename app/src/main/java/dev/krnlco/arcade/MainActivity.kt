@@ -91,6 +91,8 @@ class MainActivity : ComponentActivity() {
             revision++
             // Portadas automáticas para los juegos que no tienen (se guardan en media/ y se vuelve a escanear).
             Thumbs.fetchMissing(this@MainActivity, games) { rescan() }
+            // Ficha completa (año, género, desarrollador, jugadores, descripción).
+            Meta.load(this@MainActivity, games)
         }
     }
 }

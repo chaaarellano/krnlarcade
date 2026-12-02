@@ -80,6 +80,7 @@ import dev.krnlco.arcade.Thumbs
 import dev.krnlco.arcade.Transfer
 import dev.krnlco.arcade.Game
 import dev.krnlco.arcade.Launcher
+import dev.krnlco.arcade.Meta
 import dev.krnlco.arcade.SYSTEMS
 import dev.krnlco.arcade.Store
 import kotlinx.coroutines.Dispatchers
@@ -393,9 +394,20 @@ private fun RowScope.Details(data: ArcadeData, filter: Filter?, list: List<Game>
         val emu = remember(game.system, data.revision, Cores.revision) { Launcher.label(ctx, game.system) }
         val fav = remember(game.path, data.revision) { game.path in data.store.favorites() }
 
-        Text("[ ${game.system.short} ] · ${game.system.name.uppercase()}", style = monoStyle(11), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val meta = Meta.byPath[game.path]
+        val head = listOfNotNull("[ ${game.system.short} ]", meta?.year, meta?.genre?.let { genreEs(it) }) .joinToString(" · ")
+        Text(head.uppercase(), style = monoStyle(11), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(10.dp))
         Text(game.title, style = titleStyle(44), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        val byline = listOfNotNull(meta?.developer, meta?.players?.let { playersEs(it) }).joinToString(" · ")
+        if (byline.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Text(byline, style = bodyStyle(13, K.dim), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        meta?.description?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, style = bodyStyle(11, K.dim), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
         Spacer(Modifier.height(16.dp))
 
         Row(Modifier.fillMaxWidth().hairlines()) {
@@ -510,6 +522,21 @@ private fun AppTile(a: AppEntry, selected: Boolean) {
 }
 
 /* ---------------- piezas comunes ---------------- */
+
+/** Géneros de libretro-database en español. */
+private fun genreEs(g: String): String = mapOf(
+    "action" to "Acción", "adventure" to "Aventura", "shooter" to "Disparos", "sports" to "Deportes",
+    "racing" to "Carreras", "driving" to "Carreras", "platform" to "Plataformas", "puzzle" to "Puzzle",
+    "fighting" to "Pelea", "strategy" to "Estrategia", "simulation" to "Simulación", "role-playing" to "RPG",
+    "rpg" to "RPG", "beat'em up" to "Beat 'em up", "beat 'em up" to "Beat 'em up", "music" to "Música",
+    "board game" to "Mesa", "party" to "Fiesta", "educational" to "Educativo", "pinball" to "Pinball",
+    "compilation" to "Compilación", "flight simulator" to "Simulador de vuelo", "horror" to "Terror",
+).entries.firstOrNull { g.lowercase().startsWith(it.key) }?.value ?: g
+
+private fun playersEs(p: String): String = when (p.trim()) {
+    "1" -> "1 jugador"
+    else -> "$p jugadores"
+}
 
 private fun playtime(ms: Long): String {
     if (ms < 60_000) return "—"

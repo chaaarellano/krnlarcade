@@ -62,7 +62,7 @@ internal const val S_ABOUT = 4
  * Enlace de "regálame un café" (Ko-fi, Buy Me a Coffee, GitHub Sponsors…).
  * EDITA aquí cuando exista la cuenta; vacío = se muestra "pronto".
  */
-internal const val DONATE_URL = ""
+internal const val DONATE_URL = "https://www.regalameuncafe.com/krnlco"
 
 /** Opciones por sistema: null = usa el perfil general. */
 private val OVERRIDES: List<Profile?> = listOf(null) + Profile.entries
