@@ -41,6 +41,12 @@ jobs:
         run: ./gradlew assembleRelease --stacktrace
       - name: Preparar archivo
         run: cp app/build/outputs/apk/release/app-release.apk krnl-arcade.apk
+      - name: ¿Quién firmó el APK?
+        run: |
+          keytool -printcert -jarfile krnl-arcade.apk | grep -E "Owner|SHA256:" | head -2
+          if keytool -printcert -jarfile krnl-arcade.apk | grep -q "CN=Android Debug"; then
+            echo "::warning::Firmado con la llave de PRUEBAS (faltan los secretos KRNL_*)"
+          fi
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v0.2.${{ env.KRNL_BUILD }}
