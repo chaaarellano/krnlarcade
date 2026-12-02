@@ -50,6 +50,8 @@ class MainActivity : ComponentActivity() {
 
         // Instalación inicial: baja solos los emuladores (núcleos) del motor krnl la primera vez.
         if (!Cores.setupDone(this)) Cores.installMissing(this) { revision++ }
+        // ¿Hay versión nueva de krnl/arcade? (GitHub Releases)
+        Updater.check()
 
         val actions = ArcadeActions(
             launchGame = { game ->

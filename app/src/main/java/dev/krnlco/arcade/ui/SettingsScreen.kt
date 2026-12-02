@@ -43,6 +43,7 @@ import dev.krnlco.arcade.GameSystem
 import dev.krnlco.arcade.ImageProfiles
 import dev.krnlco.arcade.Launcher
 import dev.krnlco.arcade.Lock
+import dev.krnlco.arcade.Updater
 import dev.krnlco.arcade.Profile
 import dev.krnlco.arcade.RetroArchCore
 import dev.krnlco.arcade.SYSTEMS
@@ -111,6 +112,10 @@ internal fun onSettingsBtn(b: Btn, m: SettingsModel, ctx: Context, goBack: () ->
                     return "Activa \"Mostrar sobre otras apps\" y regresa"
                 }
                 return "Pantalla de bloqueo krnl activa"
+            }
+            Btn.Y -> {
+                if (Updater.available != null) { Updater.install(ctx); return "Descargando la versión nueva…" }
+                Updater.check(); return "Buscando actualizaciones…"
             }
             Btn.X -> return Launcher.openApp(ctx, android.content.Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS))
                 ?: "Pon el bloqueo de pantalla en \"Ninguno\" o \"Deslizar\""
@@ -335,12 +340,14 @@ private fun SystemSection(m: SettingsModel) {
                 else -> "Apagada: se usa la de Android. Presiona A para usar la de krnl."
             },
             "Bloqueo de Android" to "Para que no salga después de la de krnl, ponlo en \"Ninguno\" o \"Deslizar\" (X abre esos ajustes).",
-            "Actualizar" to "Sin cables: en Descargas presiona X, abre la dirección en tu computadora y arrastra el .apk nuevo. La consola te pide confirmar.",
+            "Actualizar" to (Updater.progress?.let { "Descargando ${(it * 100).toInt()}%…" }
+                ?: Updater.status?.let { "$it." }
+                ?: "Presiona Y para buscar una versión nueva. También puedes arrastrar el .apk en la página de Wi-Fi.") ,
             "Versión" to "krnl/arcade ${BuildConfig.VERSION_NAME}",
         ).forEach { (k, v) ->
             Row(Modifier.fillMaxWidth().edges(bottom = true).padding(vertical = 12.dp)) {
                 Text(k.uppercase(), style = monoStyle(10), modifier = Modifier.width(230.dp))
-                Text(v, style = bodyStyle(13, if (k == "Pantalla de bloqueo" && on && perm) K.fg else K.dim), modifier = Modifier.weight(1f))
+                Text(v, style = bodyStyle(13, if ((k == "Pantalla de bloqueo" && on && perm) || (k == "Actualizar" && Updater.available != null)) K.fg else K.dim), modifier = Modifier.weight(1f))
             }
         }
     }

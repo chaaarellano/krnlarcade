@@ -78,6 +78,7 @@ import dev.krnlco.arcade.Cores
 import dev.krnlco.arcade.Downloads
 import dev.krnlco.arcade.Thumbs
 import dev.krnlco.arcade.Transfer
+import dev.krnlco.arcade.Updater
 import dev.krnlco.arcade.Game
 import dev.krnlco.arcade.Launcher
 import dev.krnlco.arcade.Meta
@@ -258,7 +259,7 @@ private fun Screen(data: ArcadeData, actions: ArcadeActions) {
             T_DL -> listOf("X" to if (Transfer.active) "Dejar de recibir" else "Recibir por Wi-Fi", "Y" to "Reintentar", "B" to "Volver")
             T_SETTINGS -> when {
                 settings.section == 1 -> listOf("A" to "Instalar", "Y" to if (Cores.enabled(ctx)) "Usar RetroArch" else "Usar motor krnl", "L1 R1" to "Apartado", "B" to "Volver")
-                settings.section == S_SYSTEM -> listOf("A" to "Bloqueo krnl", "X" to "Bloqueo Android", "L1 R1" to "Apartado", "B" to "Volver")
+                settings.section == S_SYSTEM -> listOf("Y" to "Actualizar", "A" to "Bloqueo krnl", "X" to "Bloqueo Android", "B" to "Volver")
                 settings.section == S_ABOUT && DONATE_URL.isNotEmpty() -> listOf("A" to "Apoyar", "L1 R1" to "Apartado", "B" to "Volver")
                 settings.section != 0 -> listOf("L1 R1" to "Apartado", "B" to "Volver")
                 settings.zone == 0 -> listOf("A" to "Activar", "Y" to "Apagar", "L1 R1" to "Apartado", "B" to "Volver")
@@ -267,7 +268,7 @@ private fun Screen(data: ArcadeData, actions: ArcadeActions) {
             else -> listOf("A" to "Abrir", "B" to "Volver", "L2 R2" to "Sección")
         }
         val right = when (tab) {
-            T_LIB -> Thumbs.status ?: "${data.games.size} juegos"
+            T_LIB -> Thumbs.status ?: Updater.available?.let { "Nueva versión ${it.name} · Ajustes → Sistema → Y" } ?: "${data.games.size} juegos"
             T_STORE -> "Homebrew Hub"
             T_DL -> "${Downloads.items.size} descargas"
             T_APPS -> "${apps.size} apps"
