@@ -20,9 +20,12 @@ android {
         versionName = "$VERSION_BASE.$build"
     }
 
-    // Llave de PRUEBAS (pública a propósito, como cualquier debug.keystore de Android) para que
-    // cada build de GitHub se instale encima de la anterior sin perder favoritos ni tiempos.
-    // Antes de publicar en Releases/itch.io se cambia por una llave propia guardada como secreto.
+    // Firma:
+    // - "release": llave privada de krnlco. GitHub Actions la arma desde los secretos
+    //   KRNL_KEYSTORE (base64), KRNL_KEYSTORE_PASSWORD, KRNL_KEY_ALIAS y KRNL_KEY_PASSWORD.
+    // - Si no hay secretos (por ejemplo, compilando en otra compu), se usa la llave de PRUEBAS
+    //   app/debug.keystore, que es pública a propósito y no sirve para publicar.
+    val releaseStore = System.getenv("KRNL_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.isFile }
     signingConfigs {
         getByName("debug") {
             storeFile = file("debug.keystore")
@@ -30,12 +33,18 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        if (releaseStore != null) create("release") {
+            storeFile = releaseStore
+            storePassword = System.getenv("KRNL_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("KRNL_KEY_ALIAS")
+            keyPassword = System.getenv("KRNL_KEY_PASSWORD")
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

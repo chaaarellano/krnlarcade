@@ -25,7 +25,19 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      - name: Llave de firma (secretos de GitHub; si no hay, se usa la de pruebas)
+        env:
+          KRNL_KEYSTORE: ${{ secrets.KRNL_KEYSTORE }}
+        run: |
+          if [ -n "$KRNL_KEYSTORE" ]; then
+            echo "$KRNL_KEYSTORE" | base64 -d > "$RUNNER_TEMP/krnl-release.jks"
+            echo "KRNL_KEYSTORE_FILE=$RUNNER_TEMP/krnl-release.jks" >> "$GITHUB_ENV"
+          fi
       - name: Compilar APK
+        env:
+          KRNL_KEYSTORE_PASSWORD: ${{ secrets.KRNL_KEYSTORE_PASSWORD }}
+          KRNL_KEY_ALIAS: ${{ secrets.KRNL_KEY_ALIAS }}
+          KRNL_KEY_PASSWORD: ${{ secrets.KRNL_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --stacktrace
       - name: Preparar archivo
         run: cp app/build/outputs/apk/release/app-release.apk krnl-arcade.apk
