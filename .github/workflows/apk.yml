@@ -1,5 +1,6 @@
 name: APK
 
+# Compila el APK en cada push (para probar). Las versiones oficiales salen de release.yml.
 on:
   push:
   workflow_dispatch:
@@ -9,6 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Número de versión (cantidad de commits)
+        run: echo "KRNL_BUILD=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -17,8 +22,8 @@ jobs:
       - name: Compilar APK
         run: ./gradlew assembleRelease --stacktrace
       - name: Renombrar con la versión
-        run: cp app/build/outputs/apk/release/app-release.apk krnl-arcade-0.1.${{ github.run_number }}.apk
+        run: cp app/build/outputs/apk/release/app-release.apk "krnl-arcade-0.2.$KRNL_BUILD.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: krnl-arcade-0.1.${{ github.run_number }}
+          name: krnl-arcade-0.2.${{ env.KRNL_BUILD }}
           path: krnl-arcade-*.apk

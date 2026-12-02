@@ -12,10 +12,10 @@ android {
         applicationId = "dev.krnlco.arcade"
         minSdk = 33          // Retroid Pocket 5: Android 13
         targetSdk = 35
-        // Cada build de GitHub Actions sube el número solo (GITHUB_RUN_NUMBER).
-        // Para un salto grande (0.2, 1.0…) cambia VERSION_BASE aquí y en .github/workflows/apk.yml.
-        val VERSION_BASE = "0.1"
-        val build = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
+        // El número sube solo: KRNL_BUILD = cantidad de commits (lo pone GitHub Actions).
+        // Para un salto grande (0.3, 1.0…) cambia VERSION_BASE aquí y en los workflows.
+        val VERSION_BASE = "0.2"
+        val build = System.getenv("KRNL_BUILD")?.toIntOrNull() ?: 0
         versionCode = build + 1
         versionName = "$VERSION_BASE.$build"
     }

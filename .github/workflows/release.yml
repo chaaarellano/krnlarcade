@@ -1,11 +1,12 @@
 name: Release
 
-# Publica una versión oficial: al subir una etiqueta vX.Y (git tag v0.2 && git push origin v0.2)
-# compila el APK y lo adjunta como krnl-arcade.apk. krnlco.dev enlaza a la última:
+# Cada push a main publica una versión oficial en GitHub Releases con krnl-arcade.apk.
+# krnlco.dev enlaza siempre a la última:
 # https://github.com/chaaarellano/krnlarcade/releases/latest/download/krnl-arcade.apk
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -15,6 +16,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Número de versión (cantidad de commits)
+        run: echo "KRNL_BUILD=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -26,5 +31,9 @@ jobs:
         run: cp app/build/outputs/apk/release/app-release.apk krnl-arcade.apk
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: v0.2.${{ env.KRNL_BUILD }}
+          name: krnl/arcade 0.2.${{ env.KRNL_BUILD }}
+          target_commitish: ${{ github.sha }}
           files: krnl-arcade.apk
           generate_release_notes: true
+          make_latest: true
