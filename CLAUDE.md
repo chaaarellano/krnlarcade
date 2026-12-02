@@ -44,7 +44,14 @@ Barra superior: logo `krnl/arcade`, tabs, estado, batería. Pie: ayudas de boton
 7. 🚧 Motor krnl: LibretroDroid 0.14.0 (GPL-3.0) corre los núcleos dentro de la app (`GameActivity`, menú `GameMenuActivity`). Núcleos de buildbot.libretro.com en `filesDir/cores`, instalación inicial automática. PS2/GC/PSP/DC siguen externos. Falta probar en el RP5.
 8. ✅ Actualizar por Wi-Fi: la página acepta `.apk` (krnl/arcade u otras apps) → `Installer.kt` (PackageInstaller, Android pide confirmar).
 9. ✅ Pantalla de bloqueo krnl (`Lock.kt`): servicio que escucha SCREEN_OFF y abre `LockActivity` encima del bloqueo; requiere "Mostrar sobre otras apps". Apagada por defecto (Ajustes → Sistema).
-10. Empaquetar APK firmado → GitHub Releases (+ Obtainium) y después itch.io.
+10. ✅ Releases: cada push a `main` publica `krnl-arcade.apk` en GitHub Releases (tag `v0.2.<commits>`), firmado con la llave privada de krnlco (secretos `KRNL_*`; respaldo del .p12 en el iCloud de Charlie). Repo público. krnlco.dev/proyectos/krnl-arcade enlaza a la última.
+11. ✅ Actualizador dentro de la app (`Updater.kt`): revisa Releases al abrir; Ajustes → Sistema → Y.
+12. ✅ Ficha completa (`Meta.kt`): año, género, desarrollador, jugadores; descripción en PS1/PS2/PSP (libretro-database).
+13. Pendiente: limpiar Android por ADB, itch.io, sincronizar partidas.
+
+## Flujo de trabajo
+- Rama de trabajo `app-biblioteca` (compila APK de prueba). Pasar a `main` = versión pública nueva.
+- Desde la sesión en la nube no se pueden empujar tags ni cambiar ajustes del repo; por eso el release se dispara con push a `main`.
 
 ## Licencia
 krnl/arcade es GPL-3.0 (por LibretroDroid). Si se distribuye, el código debe publicarse. Donaciones: `DONATE_URL` en `ui/SettingsScreen.kt`.
