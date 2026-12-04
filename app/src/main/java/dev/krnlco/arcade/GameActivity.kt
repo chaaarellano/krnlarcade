@@ -68,10 +68,15 @@ class GameActivity : ComponentActivity() {
         if (path == null || core == null || !core.isFile) { finish(); return }
 
         // Carpetas hermanas de ROMs/<sistema>: ROMs/saves/<sistema> y ROMs/bios (el escáner las ignora).
-        val romsRoot = Scanner.romRoots(this).firstOrNull() ?: File(path).parentFile?.parentFile ?: filesDir
-        val saves = File(romsRoot, "saves/${sys.id}").apply { mkdirs() }
-        val bios = File(romsRoot, "bios").apply { mkdirs() }
+        val roots = Scanner.romRoots(this).ifEmpty { listOfNotNull(File(path).parentFile?.parentFile, filesDir) }
         val name = File(path).nameWithoutExtension
+        // Si ya hay partida de este juego en alguna carpeta ROMs (interna o microSD), se sigue usando esa.
+        val romsRoot = roots.firstOrNull { File(it, "saves/${sys.id}/$name.srm").isFile || File(it, "saves/${sys.id}/$name.state").isFile }
+            ?: roots.first()
+        val saves = File(romsRoot, "saves/${sys.id}").apply { mkdirs() }
+        // BIOS: la primera carpeta que ya tenga BIOS; si ninguna, la principal (microSD).
+        val bios = (roots.map { File(it, "bios") }.firstOrNull { it.listFiles()?.any { f -> f.isFile } == true }
+            ?: File(roots.first(), "bios")).apply { mkdirs() }
         sramFile = File(saves, "$name.srm")
         stateFile = File(saves, "$name.state")
 
