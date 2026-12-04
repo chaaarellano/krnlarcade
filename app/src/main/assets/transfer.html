@@ -117,7 +117,8 @@ function add(files) {
       continue;
     }
     // ¿Parece BIOS? (nombre con "BIOS" o "SCPH"): PS2 pesa ~4 MB, PS1 ~512 KB. Se propone esa opción.
-    const biosGuess = /bios|scph/i.test(f.name) && f.size <= 64 * 1048576 ? (f.size > 2 * 1048576 ? 'bios-ps2' : 'bios') : null;
+    const biosGuess = /\.keys$/i.test(f.name) || /firmware/i.test(f.name) ? 'bios-switch'
+      : /bios|scph/i.test(f.name) && f.size <= 64 * 1048576 ? (f.size > 2 * 1048576 ? 'bios-ps2' : 'bios') : null;
     // Juegos: la consola que corresponda. BIOS: siempre disponible al final (archivos de tu propia consola).
     if (!biosGuess && (!opts.length || !GUESS[ext])) sel.append(new Option(opts.length ? 'Elige consola…' : 'Elige: ¿es una BIOS?', ''));
     if (opts.length) {

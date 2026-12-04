@@ -92,7 +92,7 @@ val SYSTEMS: List<GameSystem> = listOf(
     GameSystem("gc", "GC", "GameCube / Wii", listOf("gc", "gamecube", "ngc", "wii"),
         setOf("rvz", "iso", "gcm", "gcz", "ciso", "wbfs", "wia"), listOf(DOLPHIN)),
     GameSystem("switch", "NS", "Nintendo Switch", listOf("switch", "ns"),
-        setOf("nsp", "xci", "nca", "nro", "nso"), EDEN),
+        setOf("nsp", "xci", "nro", "nso"), EDEN),
     GameSystem("dc", "DC", "Dreamcast", listOf("dc", "dreamcast"),
         setOf("chd", "gdi", "cdi", "cue", "m3u"), listOf(RetroArchCore("flycast", "RetroArch · Flycast"))),
 )

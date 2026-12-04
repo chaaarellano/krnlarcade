@@ -97,6 +97,7 @@ object Transfer {
      */
     private val BIOS = linkedMapOf(
         "bios-ps2" to ("BIOS · PS2 (NetherSX2)" to "ps2"),
+        "bios-switch" to ("Llaves y firmware · Switch (Eden)" to "switch"),
         "bios" to ("BIOS · PS1, GBA, DS y otras" to ""),
     )
 
@@ -183,7 +184,9 @@ object Transfer {
             val sys = SYSTEMS.firstOrNull { it.id == sysId && it in systemsFor(ext) }
             if (bios == null && sys == null) return err(Response.Status.BAD_REQUEST, "Elige la consola de $name")
             val len = session.headers["content-length"]?.toLongOrNull() ?: return err(Response.Status.BAD_REQUEST, "Falta el tamaño")
-            if (bios != null && len > 64L * 1024 * 1024) return err(Response.Status.BAD_REQUEST, "$name es muy grande para ser una BIOS")
+            // El firmware de Switch (.zip) pesa cientos de MB; una BIOS normal, pocos MB.
+            val biosMax = if (sysId == "bios-switch") 1024L * 1024 * 1024 else 64L * 1024 * 1024
+            if (bios != null && len > biosMax) return err(Response.Status.BAD_REQUEST, "$name es muy grande para ser una BIOS")
 
             val dir = if (bios != null) {
                 val root = Scanner.ensureFolders(ctx) ?: return err(Response.Status.INTERNAL_ERROR, "No se pudo crear la carpeta ROMs")
