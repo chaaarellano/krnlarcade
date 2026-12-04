@@ -20,7 +20,10 @@ object Scanner {
 
     fun romRoots(ctx: Context): List<File> {
         val sm = ctx.getSystemService(StorageManager::class.java)
-        val volumes = sm.storageVolumes.mapNotNull { it.directory } + Environment.getExternalStorageDirectory()
+        // microSD primero: todo lo que se guarda (descargas, Wi-Fi, BIOS, partidas) va a la primera carpeta ROMs.
+        // La memoria interna queda después; sus juegos se siguen leyendo igual.
+        val volumes = sm.storageVolumes.sortedByDescending { it.isRemovable }.mapNotNull { it.directory } +
+            Environment.getExternalStorageDirectory()
         return volumes.distinctBy { it.absolutePath }.flatMap { base ->
             base.listFiles()?.filter { it.isDirectory && it.name.equals("roms", ignoreCase = true) }.orEmpty()
         }
