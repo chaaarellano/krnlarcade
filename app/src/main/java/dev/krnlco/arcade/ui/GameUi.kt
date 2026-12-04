@@ -25,6 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -50,6 +52,49 @@ private fun Scaled(content: @Composable () -> Unit) {
     }
 }
 
+/**
+ * Marco krnl tipo maquinita: deja libre el centro (donde el motor dibuja el juego con su proporción)
+ * y llena los lados con la consola en grande, la portada, el título y el año.
+ */
+@Composable
+fun Bezel(visible: Boolean, aspect: Float, system: GameSystem, title: String, year: String?, art: String?) {
+    if (!visible || aspect <= 0f) return
+    Scaled {
+        val side = ((1280f - 720f * aspect) / 2f)
+        if (side < 60f) return@Scaled
+        Row(Modifier.fillMaxSize()) {
+            // Izquierda: la consola, vertical, sobre la matriz de puntos.
+            Box(Modifier.width(side.dp).fillMaxHeight().background(K.bg).dots(13).edges(right = true)) {
+                Text("krnl/arcade", style = monoStyle(8), modifier = Modifier.align(Alignment.TopStart).padding(14.dp))
+                Text(
+                    system.short, style = titleStyle(if (side > 200) 150 else 110),
+                    modifier = Modifier.align(Alignment.Center).rotate(-90f),
+                    maxLines = 1, softWrap = false,
+                )
+                Text(system.name.uppercase(), style = monoStyle(8), maxLines = 2,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(14.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            // Derecha: portada, título y año.
+            Column(
+                Modifier.width(side.dp).fillMaxHeight().background(K.bg).dots(13).edges().padding(14.dp),
+            ) {
+                Text(year?.let { "[ $it ]" } ?: "[ ${system.short} ]", style = monoStyle(8))
+                Spacer(Modifier.height(14.dp))
+                if (art != null) {
+                    Box(Modifier.fillMaxWidth().height((side * 1.25f).dp).background(K.bg)) {
+                        FileImage(art, Modifier.fillMaxSize())
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+                Text(title, style = bodyStyle(if (side > 200) 15 else 11), maxLines = 4, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.weight(1f))
+                Text("ATRÁS · MENÚ", style = monoStyle(7))
+            }
+        }
+    }
+}
+
 /** Aviso encima del juego cuando el motor no pudo abrirlo. */
 @Composable
 fun GameError(message: String?) {
@@ -71,11 +116,14 @@ private data class MenuItem(val label: String, val action: String?, val enabled:
 fun GameMenu(system: GameSystem, hasState: Boolean, startProfile: Profile, onResult: (String, Profile?) -> Unit) {
     var profile by remember { mutableStateOf(startProfile) }
     var sel by remember { mutableIntStateOf(0) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var bezel by remember { mutableStateOf(dev.krnlco.arcade.ImageProfiles.bezel(ctx)) }
     val items = listOf(
         MenuItem("Continuar", GameMenuActivity.CONTINUE),
         MenuItem("Guardar estado", GameMenuActivity.SAVE),
         MenuItem("Cargar estado", GameMenuActivity.LOAD, enabled = hasState),
         MenuItem("Imagen: ${profile.label}", null),
+        MenuItem("Marco krnl: ${if (bezel) "sí" else "no"}", "bezel"),
         MenuItem("Reiniciar", GameMenuActivity.RESET),
         MenuItem("Salir a la biblioteca", GameMenuActivity.EXIT),
     )
@@ -99,6 +147,10 @@ fun GameMenu(system: GameSystem, hasState: Boolean, startProfile: Profile, onRes
                         Btn.LEFT, Btn.RIGHT, Btn.A -> {
                             val it = items[sel]
                             when {
+                                it.action == "bezel" -> {
+                                    bezel = !bezel
+                                    dev.krnlco.arcade.ImageProfiles.setBezel(ctx, bezel)
+                                }
                                 it.action == null -> {
                                     val all = Profile.entries
                                     val step = if (b == Btn.LEFT) -1 else 1
@@ -125,7 +177,7 @@ fun GameMenu(system: GameSystem, hasState: Boolean, startProfile: Profile, onRes
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(it.label, style = bodyStyle(16, color), modifier = Modifier.weight(1f))
-                        if (it.action == null) Text("‹ ›", style = monoStyle(11, color))
+                        if (it.action == null || it.action == "bezel") Text("‹ ›", style = monoStyle(11, color))
                     }
                 }
                 Spacer(Modifier.weight(1f))

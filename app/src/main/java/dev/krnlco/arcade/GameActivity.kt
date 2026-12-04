@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.ShaderConfig
+import dev.krnlco.arcade.ui.Bezel
 import dev.krnlco.arcade.ui.GameError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -50,6 +51,7 @@ class GameActivity : ComponentActivity() {
     private lateinit var sramFile: File
     private lateinit var stateFile: File
     private val error = androidx.compose.runtime.mutableStateOf<String?>(null)
+    private val bezelOn = androidx.compose.runtime.mutableStateOf(true)
     private val pressed = mutableSetOf<Int>()
     /** Acción del menú que se ejecuta cuando el juego vuelve a correr. */
     private var pending: Pair<String, String?>? = null
@@ -95,7 +97,16 @@ class GameActivity : ComponentActivity() {
 
         val root = FrameLayout(this)
         root.addView(retro, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        root.addView(ComposeView(this).apply { setContent { GameError(error.value) } })
+        val game = File(path)
+        val art = listOf("png", "jpg", "jpeg").map { File(game.parentFile, "media/${game.nameWithoutExtension}.$it") }.firstOrNull { it.isFile }?.absolutePath
+        val gameTitle = Scanner.cleanTitle(game.nameWithoutExtension)
+        val year = Meta.byPath[path]?.year
+        root.addView(ComposeView(this).apply {
+            setContent {
+                Bezel(bezelOn.value, ImageProfiles.aspect(sys), sys, gameTitle, year, art)
+                GameError(error.value)
+            }
+        })
         setContentView(root)
         retro.isFocusable = true
         retro.isFocusableInTouchMode = true
@@ -138,6 +149,7 @@ class GameActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        bezelOn.value = ImageProfiles.bezel(this) // se puede cambiar desde el menú de pausa
         val action = pending ?: return
         pending = null
         // Espera a que el motor vuelva a correr antes de pedirle algo.

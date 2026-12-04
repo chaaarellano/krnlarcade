@@ -42,6 +42,18 @@ object ImageProfiles {
 
     fun effective(ctx: Context, sys: GameSystem) = override(ctx, sys) ?: global(ctx)
 
+    /** Marco krnl alrededor del juego (motor krnl). Prendido por defecto. */
+    fun bezel(ctx: Context) = prefs(ctx).getBoolean("bezel_on", true)
+    fun setBezel(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("bezel_on", on).apply()
+
+    /** Proporción de la pantalla de cada consola (ancho / alto) para dibujar el marco. */
+    fun aspect(sys: GameSystem): Float = when (sys.id) {
+        "gba" -> 3f / 2f
+        "gb", "gbc", "gg" -> 10f / 9f
+        "nds" -> 0f // dos pantallas: sin marco
+        else -> 4f / 3f
+    }
+
     private fun dir() = File(Environment.getExternalStorageDirectory(), "krnl/retroarch")
 
     /** Ruta del archivo de configuración para RetroArch, o null si los perfiles están apagados. */
