@@ -82,6 +82,16 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Pantalla de bloqueo propia del launcher" />
         </service>
+        <!-- Pasa juegos a emuladores con almacenamiento acotado (Eden/Switch) como content:// de solo lectura. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
         <!-- Resultado de instalar APKs recibidos por Wi-Fi. -->
         <receiver
             android:name=".InstallReceiver"

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Carpetas que krnl/arcade puede compartir con un emulador (solo el juego elegido, solo lectura). -->
+<paths>
+    <external-path name="interna" path="." />
+    <!-- microSD: /storage/<id>/… -->
+    <root-path name="sd" path="storage" />
+</paths>

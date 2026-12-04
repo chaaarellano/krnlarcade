@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Environment
 import android.provider.Settings
+import androidx.core.content.FileProvider
 
 /** Abre juegos en el emulador que corresponda. */
 object Launcher {
@@ -48,11 +49,18 @@ object Launcher {
         }
         val emu = pick(ctx, game.system)
             ?: return if (Cores.coreFor(game.system) != null) "Falta el emulador de ${game.system.short}: Ajustes → Emuladores → A"
-                      else "Instala ${game.system.emulators.joinToString(" o ") { it.label.substringBefore(" ·") }} para jugar ${game.system.short}"
+                      else "Instala ${game.system.emulators.map { it.label.substringBefore(" ·") }.distinct().joinToString(" o ")} para jugar ${game.system.short}"
         val intent = when (emu) {
-            is Standalone -> Intent(Intent.ACTION_MAIN).apply {
+            is Standalone -> Intent(emu.action).apply {
                 component = ComponentName(emu.pkg, emu.activity)
-                putExtra(emu.pathExtra, game.path)
+                emu.category?.let { addCategory(it) }
+                if (emu.dataUri) {
+                    // content:// de nuestro FileProvider + permiso de lectura solo para ese emulador.
+                    val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", java.io.File(game.path))
+                    setDataAndType(uri, "application/octet-stream")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                emu.pathExtra?.let { putExtra(it, game.path) }
             }
             is RetroArchCore -> {
                 val pkg = retroArch(ctx)!!

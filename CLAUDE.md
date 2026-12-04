@@ -47,7 +47,8 @@ Barra superior: logo `krnl/arcade`, tabs, estado, batería. Pie: ayudas de boton
 10. ✅ Releases: cada push a `main` publica `krnl-arcade.apk` en GitHub Releases (tag `v0.2.<commits>`), firmado con la llave privada de krnlco (secretos `KRNL_*`; respaldo del .p12 en el iCloud de Charlie). Repo público. krnlco.dev/proyectos/krnl-arcade enlaza a la última.
 11. ✅ Actualizador dentro de la app (`Updater.kt`): revisa Releases al abrir; Ajustes → Sistema → Y.
 12. ✅ Ficha completa (`Meta.kt`): año, género, desarrollador, jugadores; descripción en PS1/PS2/PSP (libretro-database).
-13. Pendiente: limpiar Android por ADB, itch.io, sincronizar partidas.
+13. ✅ Switch vía Eden (externo): `ROMs/switch` (.nsp .xci .nca .nro .nso); el juego se pasa como content:// (FileProvider `${applicationId}.files`) con acción `android.nfc.action.TECH_DISCOVERED`, igual que ES-DE. prod.keys/firmware: de la Switch propia del usuario, se configuran dentro de Eden (no ayudar a conseguirlos de otro lado). Sin portadas/ficha (libretro no tiene Switch).
+14. Pendiente: limpiar Android por ADB, itch.io, sincronizar partidas.
 
 ## Flujo de trabajo
 - Rama de trabajo `app-biblioteca` (compila APK de prueba). Pasar a `main` = versión pública nueva.

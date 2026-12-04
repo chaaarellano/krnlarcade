@@ -8,9 +8,15 @@ data class RetroArchCore(val core: String, override val label: String) : Emulato
 data class Standalone(
     val pkg: String,
     val activity: String,
-    /** Nombre del extra donde el emulador espera la ruta del juego. */
-    val pathExtra: String,
+    /** Nombre del extra donde el emulador espera la ruta del juego (null si va como dato del intent). */
+    val pathExtra: String?,
     override val label: String,
+    /** Acción del intent (la mayoría usa MAIN). */
+    val action: String = "android.intent.action.MAIN",
+    /** Categoría extra del intent, si el emulador la pide. */
+    val category: String? = null,
+    /** true: el juego se pasa como content:// con permiso de lectura (emuladores con almacenamiento acotado). */
+    val dataUri: Boolean = false,
 ) : Emulator
 
 data class GameSystem(
@@ -31,10 +37,25 @@ private val DUCKSTATION = Standalone(
     "com.github.stenzek.duckstation", "com.github.stenzek.duckstation.EmulationActivity", "bootPath", "DuckStation",
 )
 private val NETHERSX2 = Standalone(
-    "xyz.aethersx2.android", "xyz.aethersx2.android.EmulationActivity", "bootPath", "NetherSX2",
+    "xyz.aethersx2.android", "xyz.aethersx2.android.EmulationActivity", "bootPath", "AetherSX2 / NetherSX2",
 )
+// Igual que ES-DE: Dolphin arranca desde su actividad de TV con el juego en AutoStartFile.
 private val DOLPHIN = Standalone(
-    "org.dolphinemu.dolphinemu", "org.dolphinemu.dolphinemu.ui.main.MainActivity", "AutoStartFile", "Dolphin",
+    "org.dolphinemu.dolphinemu", "org.dolphinemu.dolphinemu.ui.main.TvMainActivity", "AutoStartFile", "Dolphin",
+    category = "android.intent.category.LEANBACK_LAUNCHER",
+)
+
+// Switch: Eden (continuación de yuzu). Recibe el juego como content:// con la acción que usa ES-DE.
+// Necesita prod.keys y firmware de la Switch propia del usuario; eso se configura dentro de Eden.
+private fun eden(pkg: String, label: String) = Standalone(
+    pkg, "org.yuzu.yuzu_emu.activities.EmulationActivity", null, label,
+    action = "android.nfc.action.TECH_DISCOVERED", dataUri = true,
+)
+private val EDEN = listOf(
+    eden("dev.eden.eden_emulator", "Eden"),
+    eden("dev.legacy.eden_emulator", "Eden"),
+    eden("dev.eden.eden_emulator.nightly", "Eden Nightly"),
+    eden("dev.legacy.eden_emulator.nightly", "Eden Nightly"),
 )
 
 // EDITA aquí para agregar sistemas o cambiar el emulador preferido.
@@ -70,6 +91,8 @@ val SYSTEMS: List<GameSystem> = listOf(
         setOf("iso", "cso", "pbp", "chd"), listOf(RetroArchCore("ppsspp", "RetroArch · PPSSPP"))),
     GameSystem("gc", "GC", "GameCube / Wii", listOf("gc", "gamecube", "ngc", "wii"),
         setOf("rvz", "iso", "gcm", "gcz", "ciso", "wbfs", "wia"), listOf(DOLPHIN)),
+    GameSystem("switch", "NS", "Nintendo Switch", listOf("switch", "ns"),
+        setOf("nsp", "xci", "nca", "nro", "nso"), EDEN),
     GameSystem("dc", "DC", "Dreamcast", listOf("dc", "dreamcast"),
         setOf("chd", "gdi", "cdi", "cue", "m3u"), listOf(RetroArchCore("flycast", "RetroArch · Flycast"))),
 )
